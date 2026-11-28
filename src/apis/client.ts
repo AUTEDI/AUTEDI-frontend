@@ -36,13 +36,16 @@ function retryAfterSeconds(value: unknown): number | undefined {
 export class ApiError extends Error {
   readonly status?: number
   readonly code?: string
+  /** 중복 후보 등 서버가 error에 내려준 상세 정보. */
+  readonly details?: unknown
   /** 429일 때 서버가 알려준 재시도 대기 시간(초) */
   readonly retryAfter?: number
 
-  constructor(message: string, options: { status?: number; code?: string; retryAfter?: number; cause?: unknown } = {}) {
+  constructor(message: string, options: { status?: number; code?: string; details?: unknown; retryAfter?: number; cause?: unknown } = {}) {
     super(message, { cause: options.cause })
     this.status = options.status
     this.code = options.code
+    this.details = options.details
     this.retryAfter = options.retryAfter
   }
 }
@@ -65,6 +68,7 @@ export async function request(config: AxiosRequestConfig, fallbackMessage: strin
     throw new ApiError(serverMessage(failed.data) ?? fallbackMessage, {
       status: failed.status,
       code: serverCode(failed.data),
+      details: (failed.data as { error?: unknown } | null)?.error,
       retryAfter: retryAfterSeconds(failed.headers['retry-after']),
       cause: error,
     })
@@ -73,7 +77,7 @@ export async function request(config: AxiosRequestConfig, fallbackMessage: strin
   if (response.status === 204) return null
   const data: unknown = response.data
   if ((data as { isSuccess?: unknown } | null)?.isSuccess !== true) {
-    throw new ApiError(serverMessage(data) ?? fallbackMessage, { status: response.status, code: serverCode(data) })
+    throw new ApiError(serverMessage(data) ?? fallbackMessage, { status: response.status, code: serverCode(data), details: (data as { error?: unknown } | null)?.error })
   }
   return (data as { result?: unknown }).result ?? null
 }

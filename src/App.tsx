@@ -6,6 +6,7 @@ import HomePage from './pages/home/HomePage'
 import CorrectionHistoryPage from './pages/history/CorrectionHistoryPage'
 import LoginPage from './pages/login/LoginPage'
 import QrLoginPage from './pages/qr-login/QrLoginPage'
+import StudentsPage from './pages/students/StudentsPage'
 import { useAuthStore } from './stores/useAuthStore'
 
 function App() {
@@ -22,8 +23,8 @@ function App() {
         <Route path="corrections/review/:worksheetId" element={<CorrectionReviewPage />} />
         <Route path="corrections/*" element={<CorrectionUploadPage />} />
         <Route path="correction-history" element={<CorrectionHistoryPage />} />
+        <Route path="students" element={<StudentsPage />} />
         {/* 페이지 구현 후 null을 해당 페이지 컴포넌트로 교체합니다. */}
-        <Route path="students/*" element={null} />
         <Route path="teachers/*" element={null} />
         <Route path="help/*" element={null} />
       </Route>
