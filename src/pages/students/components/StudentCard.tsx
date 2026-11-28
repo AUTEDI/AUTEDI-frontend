@@ -1,9 +1,10 @@
+import { Link } from 'react-router'
 import type { Student } from '../../../types/student'
 import { formatStudentGrade } from '../studentFilters'
 
 export default function StudentCard({ student }: { student: Student }) {
   return (
-    <article className="group flex min-w-0 items-center gap-ds-20 overflow-hidden rounded-ds-large border border-border-neutral-weak bg-background-neutral-weak p-ds-20 hover:bg-background-neutral-subtle">
+    <Link to={`/students/${student.id}`} aria-label={`${student.name} 학생 상세 보기`} className="group flex min-w-0 items-center gap-ds-20 overflow-hidden rounded-ds-large border border-border-neutral-weak bg-background-neutral-weak p-ds-20 hover:bg-background-neutral-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand-focus">
       <span aria-hidden="true" className="flex size-ds-48 shrink-0 items-center justify-center rounded-ds-full bg-ds-blue-100 text-h3 text-icon-brand-strong group-hover:bg-icon-brand-muted">
         {Array.from(student.name.trim())[0] ?? '?'}
       </span>
@@ -13,6 +14,6 @@ export default function StudentCard({ student }: { student: Student }) {
           {formatStudentGrade(student.grade)} · {student.className || '반 미배정'}
         </p>
       </div>
-    </article>
+    </Link>
   )
 }

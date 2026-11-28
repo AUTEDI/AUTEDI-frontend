@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { createGeneration } from '../../apis/generations'
-import { createWorksheet, getWorksheetFile, saveWorksheetSettings, type CorrectionArea } from '../../apis/worksheets'
+import { createWorksheet, getWorksheetFile, saveWorksheetSettings, setWorksheetStudent, type CorrectionArea } from '../../apis/worksheets'
 import ActionButton from '../../components/common/ActionButton'
 import { mockStudents } from '../../mocks/students'
 import { photoError } from '../../utils/photo'
@@ -76,9 +76,14 @@ function startUpload(pages: UploadPage[]): Upload {
 /** AI 첨삭 1~3단계: 학습지 사진을 올리고(1) 확인한 뒤(2) 첨삭 생성을 기다린다(3). 파일 정보와 첨삭 영역도 여기서 정한다. */
 export default function CorrectionUploadPage() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const candidate = (location.state as { student?: { id?: unknown; name?: unknown } } | null)?.student
+  const selectedStudent = typeof candidate?.id === 'string' && /^[1-9]\d*$/.test(candidate.id) && Number.isSafeInteger(Number(candidate.id)) && typeof candidate.name === 'string'
+    ? { id: candidate.id, name: candidate.name } : null
+  const studentOptions = selectedStudent ? [selectedStudent] : mockStudents
   const [analytics] = useState(() => createCorrectionFlow(trackEvent))
   const [title, setTitle] = useState('')
-  const [studentId, setStudentId] = useState('')
+  const [studentId, setStudentId] = useState(() => selectedStudent?.id ?? '')
   const [levels, setLevels] = useState(loadLevels)
   const [qrOpen, setQrOpen] = useState(false)
   const [pages, setPages] = useState<UploadPage[]>([])
@@ -178,10 +183,14 @@ export default function CorrectionUploadPage() {
       const worksheetId = await upload.worksheetId
       rememberUploadedFiles(worksheetId, upload.pages.map((page) => page.file))
       if (controller.signal.aborted) return
-      // 제목·학생은 서버에 필드가 없어 검토 화면에서 쓰도록 이 브라우저에 남긴다.
+      // 학생 상세에서 시작한 첨삭은 서버에도 학생을 지정한다.
+      if (selectedStudent && studentId === selectedStudent.id) {
+        await setWorksheetStudent(worksheetId, Number(studentId), (title.trim() || upload.pages[0]?.name || '새 첨삭').slice(0, 255), controller.signal)
+        if (controller.signal.aborted) return
+      }
       saveWorksheetMeta(worksheetId, {
         title: title.trim(),
-        studentName: mockStudents.find((student) => student.id === studentId)?.name ?? '',
+        studentName: studentOptions.find((student) => student.id === studentId)?.name ?? '',
       })
       preparationStage = 'settings'
       await saveWorksheetSettings(
@@ -276,7 +285,7 @@ export default function CorrectionUploadPage() {
                 <span aria-hidden="true" className="w-[100px] text-label2-semibold text-text-neutral-muted">학생 선택</span>
                 <Select
                   label="학생 선택"
-                  options={mockStudents.map((student) => ({ value: student.id, label: student.name }))}
+                  options={studentOptions.map((student) => ({ value: student.id, label: student.name }))}
                   value={studentId}
                   onValueChange={setStudentId}
                 />

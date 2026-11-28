@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import ActionButton from '../../components/common/ActionButton'
 import type { Student } from '../../types/student'
 import StudentCard from './components/StudentCard'
@@ -10,6 +11,7 @@ import useStudents from './useStudents'
 const initialFilters: StudentFilters = { query: '', grade: '', className: '' }
 
 export default function StudentsPage() {
+  const navigate = useNavigate()
   const [searchInput, setSearchInput] = useState('')
   const [filters, setFilters] = useState(initialFilters)
   const [registerOpen, setRegisterOpen] = useState(false)
@@ -97,7 +99,7 @@ export default function StudentsPage() {
       </section>
       {registerOpen && <StudentFormModal
         onClose={() => setRegisterOpen(false)} onCreate={registered}
-        onUseExisting={student => { showStudent(student.name); setNotice('같은 이름의 기존 학생을 조회했어요.') }}
+        onUseExisting={student => navigate(`/students/${student.id}`)}
         gradeOptions={gradeOptions} classOptions={classOptions}
       />}
     </div>

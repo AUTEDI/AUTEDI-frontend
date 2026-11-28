@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react'
-import { createStudent, getDuplicateStudentCandidates } from '../../../apis/students'
+import { createStudent, getDuplicateStudentCandidates, updateStudent } from '../../../apis/students'
 import ActionButton from '../../../components/common/ActionButton'
 import Modal from '../../../components/common/Modal'
 import Select, { type SelectOption } from '../../../components/common/Select'
@@ -14,6 +14,7 @@ type StudentFormModalProps = {
   onUseExisting: (student: DuplicateStudentCandidate) => void
   gradeOptions: readonly SelectOption[]
   classOptions: readonly SelectOption[]
+  studentToEdit?: Student
 }
 const CUSTOM_CLASS = '__custom_class__'
 
@@ -21,7 +22,7 @@ function FieldLabel({ children, required = false }: { children: string; required
   return <p aria-hidden="true" className="text-label2-semibold text-text-neutral-default">{children}{required && <span className="text-text-brand-strong">*</span>}</p>
 }
 
-export default function StudentFormModal({ onClose, onCreate, onUseExisting, gradeOptions, classOptions }: StudentFormModalProps) {
+export default function StudentFormModal({ onClose, onCreate, onUseExisting, gradeOptions, classOptions, studentToEdit }: StudentFormModalProps) {
   const headingId = useId()
   const nameRef = useRef<HTMLInputElement>(null)
   const gradeRef = useRef<HTMLButtonElement>(null)
@@ -29,7 +30,7 @@ export default function StudentFormModal({ onClose, onCreate, onUseExisting, gra
   const studentPhoneRef = useRef<HTMLInputElement>(null)
   const guardianPhoneRef = useRef<HTMLInputElement>(null)
   const busy = useRef(false)
-  const [draft, setDraft] = useState<StudentDraft>({ name: '', grade: '', className: '', studentPhone: '', guardianPhone: '' })
+  const [draft, setDraft] = useState<StudentDraft>(() => studentToEdit ? { name: studentToEdit.name, grade: studentToEdit.grade, className: studentToEdit.className, studentPhone: studentToEdit.studentPhone, guardianPhone: studentToEdit.guardianPhone } : { name: '', grade: '', className: '', studentPhone: '', guardianPhone: '' })
   const [customClass, setCustomClass] = useState(false)
   const [errors, setErrors] = useState<StudentFormErrors>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -57,7 +58,9 @@ export default function StudentFormModal({ onClose, onCreate, onUseExisting, gra
     setIsSubmitting(true)
     setServerError('')
     try {
-      const student = await createStudent(toStudentCreateRequest(draft, confirmDuplicate))
+      const student = studentToEdit ? await updateStudent(studentToEdit.id, {
+        grade: draft.grade.trim(), className: draft.className.trim(), studentPhone: draft.studentPhone.trim(), guardianPhone: draft.guardianPhone.trim(),
+      }) : await createStudent(toStudentCreateRequest(draft, confirmDuplicate))
       onCreate(student)
     } catch (error) {
       const candidates = getDuplicateStudentCandidates(error)
@@ -70,12 +73,13 @@ export default function StudentFormModal({ onClose, onCreate, onUseExisting, gra
   }
 
   return (
-    <Modal open onClose={onClose} closeDisabled={isSubmitting} labelledBy={headingId} title="학생 등록">
+    <Modal open onClose={onClose} closeDisabled={isSubmitting} labelledBy={headingId} title={studentToEdit ? '학생 정보 수정' : '학생 등록'}>
       <form aria-busy={isSubmitting} onSubmit={event => { event.preventDefault(); if (duplicates === null) void submit() }} className="px-ds-48">
         <div className="flex flex-col gap-ds-16 py-ds-32">
           <div className="flex flex-col gap-ds-8">
             <FieldLabel required>이름</FieldLabel>
-            <TextField ref={nameRef} label="학생 이름" aria-required="true" fullWidth autoFocus disabled={isSubmitting} clearable={false} maxLength={50} placeholder="학생 이름을 입력해주세요." value={draft.name} onValueChange={name => update('name', name)} error={errors.name} className="[&>div]:rounded-ds-small" />
+            <TextField ref={nameRef} label="학생 이름" aria-required="true" fullWidth autoFocus={!studentToEdit} readOnly={Boolean(studentToEdit)} disabled={isSubmitting} clearable={false} maxLength={50} placeholder="학생 이름을 입력해주세요." value={draft.name} onValueChange={name => update('name', name)} error={errors.name} className="[&>div]:rounded-ds-small" />
+            {studentToEdit && <p className="text-caption text-text-neutral-muted">이름은 변경할 수 없어요.</p>}
           </div>
           <div className="grid grid-cols-2 gap-ds-16">
             <div className="flex min-w-0 flex-col gap-ds-8">
@@ -106,7 +110,7 @@ export default function StudentFormModal({ onClose, onCreate, onUseExisting, gra
               {duplicates.length > 0 && <ul className="flex flex-col gap-ds-8">
                 {duplicates.map(student => <li key={student.id} className="flex flex-wrap items-center justify-between gap-ds-8 text-label2-medium text-text-neutral-default">
                   <span>{student.name} · {formatStudentGrade(student.grade)} · {student.className || '반 미배정'}</span>
-                  <ActionButton variant="secondary" disabled={isSubmitting} onClick={() => onUseExisting(student)}>목록에서 확인</ActionButton>
+                  <ActionButton variant="secondary" disabled={isSubmitting} onClick={() => onUseExisting(student)}>학생 정보 보기</ActionButton>
                 </li>)}
               </ul>}
               <ActionButton variant="secondary" disabled={isSubmitting} onClick={() => void submit(true)}>다른 학생으로 등록</ActionButton>
@@ -115,7 +119,7 @@ export default function StudentFormModal({ onClose, onCreate, onUseExisting, gra
         </div>
         <div className="flex gap-ds-12 pt-ds-24 pb-ds-48">
           <ActionButton size="md" variant="secondary" disabled={isSubmitting} className="min-w-0 flex-1" onClick={onClose}>취소</ActionButton>
-          <ActionButton size="md" type="submit" disabled={isSubmitting || duplicates !== null} className="min-w-0 flex-1">{isSubmitting ? '등록 중…' : '등록하기'}</ActionButton>
+          <ActionButton size="md" type="submit" disabled={isSubmitting || duplicates !== null} className="min-w-0 flex-1">{isSubmitting ? '저장 중…' : studentToEdit ? '변경 내용 저장하기' : '등록하기'}</ActionButton>
         </div>
       </form>
     </Modal>

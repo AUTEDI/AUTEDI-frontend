@@ -1,5 +1,5 @@
 import { ApiError, authHeader, request } from './client'
-import type { DuplicateStudentCandidate, Student, StudentCreateRequest, StudentList, StudentSearchParams } from '../types/student'
+import type { DuplicateStudentCandidate, Student, StudentCreateRequest, StudentList, StudentSearchParams, StudentUpdateRequest } from '../types/student'
 
 function record(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null ? value as Record<string, unknown> : null
@@ -31,6 +31,20 @@ export async function createStudent(data: StudentCreateRequest): Promise<Student
   )
   // 201도 공통 응답 봉투의 result를 사용한다. 클라이언트에서 임의 ID를 만들지 않는다.
   return parseStudent(result)
+}
+
+export async function getStudent(studentId: string, signal?: AbortSignal): Promise<Student> {
+  return parseStudent(await request(
+    { method: 'get', url: `/api/v1/students/${studentId}`, headers: authHeader(), signal },
+    '학생 정보를 불러오지 못했어요.',
+  ))
+}
+
+export async function updateStudent(studentId: string, data: StudentUpdateRequest): Promise<Student> {
+  return parseStudent(await request(
+    { method: 'patch', url: `/api/v1/students/${studentId}`, data, headers: authHeader() },
+    '학생 정보를 저장하지 못했어요.',
+  ))
 }
 
 export async function getStudents(params: StudentSearchParams, signal?: AbortSignal): Promise<StudentList> {
