@@ -4,8 +4,10 @@ import {
   createComment,
   deleteComment,
   deleteCorrection,
+  getDeletedCorrections,
   getReview,
   moveCorrection,
+  restoreCorrection,
   setCorrectionApplied,
   type Correction,
   type Region,
@@ -14,10 +16,12 @@ import {
 } from '../../apis/review'
 import correctionIcon from '../../assets/design-system/icon-correction.svg'
 import suggestionIcon from '../../assets/design-system/icon-suggestion.svg'
+import chevronIcon from '../../assets/design-system/icon-chevron-down.svg'
 import ActionButton from '../../components/common/ActionButton'
 import CompleteModal from './components/CompleteModal'
 import CorrectionCard from './components/CorrectionCard'
 import CorrectionLayout from './components/CorrectionLayout'
+import DeletedCorrectionsPanel from './components/DeletedCorrectionsPanel'
 import type { CommentKind, CommentTool } from './components/commentTools'
 import ManualCommentPanel from './components/ManualCommentPanel'
 import ReviewCanvas, { type NotePosition } from './components/ReviewCanvas'
@@ -59,6 +63,10 @@ export default function CorrectionReviewPage() {
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [busyId, setBusyId] = useState<number | null>(null)
   const [actionError, setActionError] = useState('')
+  // AI 첨삭 탭에서 삭제된 항목 화면을 보고 있는지. 삭제 목록은 검토 조회에 없어 따로 받는다(null이면 받는 중).
+  const [showDeleted, setShowDeleted] = useState(false)
+  const [deleted, setDeleted] = useState<Correction[] | null>(null)
+  const [deletedError, setDeletedError] = useState('')
   // 수기 첨삭: 고른 도구·유형, 사진에서 끌어 고른 영역, 저장된 목록에서 고른 코멘트
   const [tab, setTab] = useState<'ai' | 'manual'>('ai')
   // null이면 손 모드(표시 옮기기·확대 시 사진 옮기기)
@@ -104,6 +112,26 @@ export default function CorrectionReviewPage() {
       active = false
     }
   }, [worksheetId, validId, analytics])
+
+  // 삭제 목록을 새로 받는다. 복원에 쓸 ETag가 삭제할 때 바뀌므로 지운 뒤에도 다시 받는다.
+  const loadDeleted = () =>
+    getDeletedCorrections(worksheetId)
+      .then((items) => {
+        setDeleted(items)
+        setDeletedError('')
+      })
+      .catch((error: unknown) => setDeletedError(errorMessage(error, '삭제된 첨삭을 불러오지 못했어요.')))
+
+  useEffect(() => {
+    if (!validId) return
+    let active = true
+    getDeletedCorrections(worksheetId)
+      .then((items) => active && setDeleted(items))
+      .catch((error: unknown) => active && setDeletedError(errorMessage(error, '삭제된 첨삭을 불러오지 못했어요.')))
+    return () => {
+      active = false
+    }
+  }, [worksheetId, validId])
 
   useEffect(() => {
     const urls: string[] = []
@@ -176,7 +204,7 @@ export default function CorrectionReviewPage() {
       '첨삭을 반영하지 못했어요.',
     )
 
-  // shortcut: 삭제를 되돌리는 안내(토스트)가 없다, 복원 API(restore)로 되돌리기를 붙일 때 함께 만든다.
+  // 지운 첨삭은 삭제된 항목 화면에서 복원할 수 있다.
   const remove = (correction: Correction) =>
     run(
       correction,
@@ -184,8 +212,23 @@ export default function CorrectionReviewPage() {
         await deleteCorrection(worksheetId, correction)
         setReview((prev) => prev && { ...prev, corrections: prev.corrections.filter((item) => item.id !== correction.id) })
         setSelectedId(null)
+        void loadDeleted()
       },
       '첨삭을 삭제하지 못했어요.',
+    )
+
+  // 복원한 첨삭은 AI 첨삭 목록으로 돌아간다. 원래 순서(id 순)로 다시 끼워 넣는다.
+  const restore = (correction: Correction) =>
+    run(
+      correction,
+      async () => {
+        const restored = await restoreCorrection(worksheetId, correction)
+        setDeleted((prev) => prev && prev.filter((item) => item.id !== correction.id))
+        setReview(
+          (prev) => prev && { ...prev, corrections: [...prev.corrections.filter((item) => item.id !== restored.id), restored].sort((a, b) => a.id - b.id) },
+        )
+      },
+      '첨삭을 복원하지 못했어요.',
     )
 
   const selectComment = (comment: TeacherComment) => {
@@ -360,6 +403,7 @@ export default function CorrectionReviewPage() {
             const correction = review.corrections.find((item) => item.id === id)
             if (correction) {
               setTab('ai')
+              setShowDeleted(false)
               select(correction)
             }
           }}
@@ -395,6 +439,7 @@ export default function CorrectionReviewPage() {
                 onClick={() => {
                   analytics.manual('tab_selected', { source: 'tabs', tab, next_tab: item, tool, kind })
                   setTab(item)
+                  setShowDeleted(false)
                   // AI 첨삭 탭으로 가면 표시 도구를 끈다.
                   if (item === 'ai') setTool(null)
                   // 수기 첨삭 탭을 열면 기본 도구(밑줄)를 켜서 바로 끌어 고를 수 있게 한다.
@@ -437,13 +482,43 @@ export default function CorrectionReviewPage() {
                 busy={commentBusy}
                 error={commentError}
               />
+            ) : showDeleted ? (
+              <DeletedCorrectionsPanel
+                corrections={deleted}
+                loadError={deletedError}
+                actionError={actionError}
+                busyId={busyId}
+                onBack={() => {
+                  setShowDeleted(false)
+                  setActionError('')
+                }}
+                onRestore={restore}
+              />
             ) : (
               <div className="flex flex-col gap-ds-16">
-                <div className="flex items-center justify-between gap-ds-12">
-                  <h2 className="flex items-center gap-ds-8">
-                    <span className="text-h3 text-text-neutral-default">AI 첨삭</span>
-                    <span className="text-body1-medium text-text-neutral-muted">{review.corrections.length}개</span>
-                  </h2>
+                <div className="flex flex-col gap-ds-12">
+                  <div className="flex items-center justify-between gap-ds-12">
+                    <h2 className="flex items-center gap-ds-12 text-h3">
+                      <span className="text-text-neutral-default">AI 첨삭</span>
+                      <span className="text-text-neutral-subtle">{review.corrections.length}개</span>
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowDeleted(true)
+                        setSelectedId(null)
+                        setActionError('')
+                        // 다른 곳에서 지웠을 수도 있어 열 때마다 새로 받는다.
+                        void loadDeleted()
+                      }}
+                      className="flex items-center gap-ds-4 rounded-ds-small px-ds-12 py-[6px] text-label2-semibold text-text-neutral-muted hover:bg-background-neutral-weak"
+                    >
+                      삭제된 항목 {deleted?.length ?? ''}
+                      <span aria-hidden="true" className="flex size-ds-16 items-center justify-center">
+                        <img src={chevronIcon} alt="" width={11.75} height={6.5} className="-rotate-90" />
+                      </span>
+                    </button>
+                  </div>
                   <div className="flex items-center gap-ds-12 text-label3-semibold">
                     <span className="flex items-center gap-ds-4 text-text-accent-red">
                       <span className="flex size-ds-16 items-center justify-center">
@@ -468,7 +543,7 @@ export default function CorrectionReviewPage() {
                       <CorrectionCard
                         correction={correction}
                         expanded={correction.id === selectedId}
-                      dimmed={selectedId !== null && correction.id !== selectedId}
+                        dimmed={selectedId !== null && correction.id !== selectedId}
                         busy={busyId === correction.id}
                         onToggle={() => select(correction)}
                         onDelete={() => remove(correction)}

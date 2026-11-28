@@ -7,6 +7,8 @@ export type ReviewPage = { id: number; pageNumber: number; width: number; height
 export type Region = { pageId: number; x: number; y: number; width: number; height: number }
 
 export type FeedbackType = 'CORRECTION' | 'SUGGESTION'
+/** REPLACE: 원문 교체 제안, GUIDANCE: 내용 보완 안내(원문을 바꾸지 않음), REVIEW: 교사 확인 필요 */
+export type CorrectionAction = 'REPLACE' | 'GUIDANCE' | 'REVIEW'
 
 export type Correction = {
   id: number
@@ -26,6 +28,15 @@ export type Correction = {
   edit: { operation: 'INSERT' | 'DELETE' | 'REPLACE' | 'RESTRUCTURE'; text: string; position: 'BEFORE' | 'AFTER' | null } | null
   /** 서버가 원문 위치를 확신하지 못한 첨삭 */
   locationUncertain: boolean
+  action: CorrectionAction
+  /** grammar, spelling 등 문제 종류 */
+  issueKinds: string[]
+  /** 서버 검증 경고나 위치 불확실성 때문에 한 번 더 봐야 하는 첨삭 */
+  requiresReview: boolean
+  warnings: { code: string; message: string }[]
+  /** 선생님이 추천 문장을 고쳤는지 */
+  editedByTeacher: boolean
+  status: 'ACTIVE' | 'DELETED'
 }
 
 export type HighlightType = 'HIGHLIGHT' | 'UNDERLINE' | 'STRIKETHROUGH' | 'ARROW' | 'TEXTBOX' | 'CARET'
@@ -78,6 +89,12 @@ function toCorrection(value: unknown): Correction | null {
           }
         : null,
     locationUncertain: item.locationUncertain === true,
+    action: item.action === 'GUIDANCE' || item.action === 'REVIEW' ? item.action : 'REPLACE',
+    issueKinds: Array.isArray(item.issueKinds) ? item.issueKinds.filter((kind): kind is string => typeof kind === 'string') : [],
+    requiresReview: item.requiresReview === true,
+    warnings: (Array.isArray(item.warnings) ? item.warnings : []).map(record).map((warning) => ({ code: text(warning.code), message: text(warning.message) })),
+    editedByTeacher: item.editedByTeacher === true,
+    status: item.status === 'DELETED' ? 'DELETED' : 'ACTIVE',
   }
 }
 
@@ -180,6 +197,30 @@ export async function deleteCorrection(worksheetId: number, correction: Correcti
     },
     '첨삭을 삭제하지 못했어요. 다시 시도해 주세요.',
   )
+}
+
+/** 삭제한 AI 첨삭 목록. 검토 화면 조회에는 활성 첨삭만 오므로 따로 받는다. */
+export async function getDeletedCorrections(worksheetId: number): Promise<Correction[]> {
+  const result = record(
+    await request(
+      { method: 'get', url: `/api/v1/worksheets/${worksheetId}/corrections`, params: { status: 'DELETED' }, headers: authHeader() },
+      '삭제된 첨삭을 불러오지 못했어요.',
+    ),
+  )
+  return (Array.isArray(result.items) ? result.items : []).map(toCorrection).filter((item): item is Correction => item !== null)
+}
+
+/** 삭제한 첨삭을 되살린다. 되살린 첨삭(새 ETag 포함)을 돌려준다. */
+export async function restoreCorrection(worksheetId: number, correction: Correction): Promise<Correction> {
+  const result = await request(
+    {
+      method: 'post',
+      url: `/api/v1/worksheets/${worksheetId}/corrections/${correction.id}/restore`,
+      headers: { ...authHeader(), ...ifMatch(correction) },
+    },
+    '첨삭을 복원하지 못했어요. 다시 시도해 주세요.',
+  )
+  return toCorrection(result) ?? { ...correction, status: 'ACTIVE' }
 }
 
 /** 수기 첨삭을 저장한다. 표시 모양·색·위치는 저장 뒤 바꿀 수 없다. */

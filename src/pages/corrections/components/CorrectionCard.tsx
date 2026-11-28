@@ -1,7 +1,41 @@
 import { useEffect, useRef } from 'react'
 import type { Correction } from '../../../apis/review'
+import arrowIcon from '../../../assets/design-system/tool-arrow.svg'
 import ActionButton from '../../../components/common/ActionButton'
 import { areaOf } from './correctionAreas'
+
+/** 카드 윗줄: 영역 아이콘, → 추천 문장, 영역 이름. 삭제된 항목 카드도 같이 쓴다. */
+export function CorrectionSummary({ correction, srSuffix = '' }: { correction: Correction; srSuffix?: string }) {
+  const area = areaOf(correction.area)
+  const isCorrection = correction.feedbackType === 'CORRECTION'
+  const [width, height] = area.size
+  return (
+    <>
+      <span
+        className={`flex size-[32px] shrink-0 items-center justify-center rounded-ds-small ${
+          isCorrection ? 'bg-background-accent-red-weak' : 'bg-background-brand-weak'
+        }`}
+      >
+        <img src={area.icons[isCorrection ? 0 : 1]} alt="" width={width} height={height} />
+      </span>
+      <span className="flex min-w-px flex-1 flex-col">
+        <span className="flex min-w-px items-center gap-ds-4">
+          <span aria-hidden="true" className="flex size-ds-16 shrink-0 items-center justify-center">
+            <img src={arrowIcon} alt="" width={11.75} height={10.44} />
+          </span>
+          <span className="truncate text-body1-medium text-text-neutral-default">{correction.content || correction.originalText}</span>
+        </span>
+        <span className="text-label3-medium text-text-neutral-muted">
+          {area.label}
+          <span className="sr-only">
+            {isCorrection ? ' 오류 수정' : ' 개선 제안'}
+            {srSuffix}
+          </span>
+        </span>
+      </span>
+    </>
+  )
+}
 
 export type CorrectionCardProps = {
   correction: Correction
@@ -21,9 +55,7 @@ export default function CorrectionCard({ correction, expanded, dimmed, busy, onT
   useEffect(() => {
     if (expanded) cardRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [expanded])
-  const area = areaOf(correction.area)
   const isCorrection = correction.feedbackType === 'CORRECTION'
-  const [width, height] = area.size
 
   return (
     <article
@@ -33,23 +65,7 @@ export default function CorrectionCard({ correction, expanded, dimmed, busy, onT
       } ${expanded ? '' : 'transition-colors hover:bg-background-neutral-weak'}`}
     >
       <button type="button" aria-expanded={expanded} onClick={onToggle} className="flex w-full items-center gap-ds-16 text-left">
-        <span
-          className={`flex size-[32px] shrink-0 items-center justify-center rounded-ds-small ${
-            isCorrection ? 'bg-background-accent-red-weak' : 'bg-background-brand-weak'
-          }`}
-        >
-          <img src={area.icons[isCorrection ? 0 : 1]} alt="" width={width} height={height} />
-        </span>
-        <span className="flex min-w-px flex-1 flex-col">
-          <span className="truncate text-body1-medium text-text-neutral-default">{correction.content || correction.originalText}</span>
-          <span className="text-label3-medium text-text-neutral-muted">
-            {area.label}
-            <span className="sr-only">
-              {isCorrection ? ' 오류 수정' : ' 개선 제안'}
-              {correction.isApplied ? ', 확인함' : ''}
-            </span>
-          </span>
-        </span>
+        <CorrectionSummary correction={correction} srSuffix={correction.isApplied ? ', 확인함' : ''} />
       </button>
 
       {expanded && (
@@ -65,7 +81,8 @@ export default function CorrectionCard({ correction, expanded, dimmed, busy, onT
               }`}
             >
               <div>
-                <p className="text-label3-semibold text-text-neutral-subtle">추천 문장</p>
+                {/* 보완 안내(GUIDANCE)는 원문을 바꾸는 문장이 아니라 덧붙일 내용을 알려준다. */}
+                <p className="text-label3-semibold text-text-neutral-subtle">{correction.action === 'GUIDANCE' ? '보완 안내' : '추천 문장'}</p>
                 <p className="text-body1-medium text-text-neutral-default">{correction.content}</p>
               </div>
               {correction.explanation && (
