@@ -391,6 +391,8 @@ export default function CorrectionReviewPage() {
   const [draftSaved, setDraftSaved] = useState(false)
   // 사진에서 수기 첨삭 선을 긋거나 옮기면 올려서, 수정 제안 입력칸에 커서를 보낸다.
   const [commentFocus, setCommentFocus] = useState(0)
+  // 입력 중인 수기 첨삭 수정 제안(사진 위 미리보기용)
+  const [draftText, setDraftText] = useState('')
   useEffect(() => {
     if (!draftSaved) return
     const timer = setTimeout(() => setDraftSaved(false), 3000)
@@ -507,6 +509,7 @@ export default function CorrectionReviewPage() {
             setDraft({ region, tool })
             setCommentFocus((count) => count + 1)
           }}
+          draftText={draftText}
           onDraftMove={(region) => {
             setDraft((prev) => prev && { ...prev, region })
             setCommentFocus((count) => count + 1)
@@ -567,6 +570,7 @@ export default function CorrectionReviewPage() {
                 }}
                 onDeleteComment={removeComment}
                 focusSignal={commentFocus}
+                onContentChange={setDraftText}
                 readOnly={readOnly}
                 busy={commentBusy}
                 error={commentError}

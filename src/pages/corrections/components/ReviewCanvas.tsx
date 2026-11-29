@@ -278,6 +278,8 @@ export type ReviewCanvasProps = {
   /** 사진에서 골라 둔, 아직 저장하지 않은 수기 첨삭 영역 */
   draft: { region: Region; tool: CommentTool } | null
   onDraw: (region: Region) => void
+  /** 그어 두고 아직 저장하지 않은 수기 첨삭에 입력 중인 수정 제안. 저장된 메모와 같은 크기·간격으로 미리 보여준다. */
+  draftText?: string
   /** 그어 두고 아직 저장하지 않은 수기 첨삭 표시를 끌어 옮겼을 때 */
   onDraftMove?: (region: Region) => void
   /** 선생님이 옮긴 메모 자리. 키는 'ai-{첨삭 ID}' 또는 'comment-{코멘트 ID}'다. 없으면 기본 자리에 둔다. */
@@ -311,6 +313,7 @@ export default function ReviewCanvas({
   draft,
   onDraw,
   onDraftMove,
+  draftText = '',
   notePositions,
   onNoteMove,
   readOnly = false,
@@ -845,6 +848,20 @@ export default function ReviewCanvas({
                   }}
                 >
                   <Mark shape={SHAPE_BY_HIGHLIGHT[preview.tool]} thick />
+                  {/* 입력 중인 수정 제안: 저장된 수기 첨삭 메모와 같은 자리(선에서 평균 거리 위)·크기로 보여준다. */}
+                  {!drawRect && draftText.trim() && (
+                    <span
+                      className="pointer-events-none absolute left-0 flex items-center rounded-[4px] bg-[var(--opacity-white-a30)] px-ds-4 font-medium whitespace-nowrap"
+                      style={{
+                        bottom: commentNoteOffset,
+                        fontSize: commentNoteFont,
+                        lineHeight: NOTE_LINE_HEIGHT,
+                        height: commentNoteFont * NOTE_LINE_HEIGHT,
+                      }}
+                    >
+                      {draftText.trim()}
+                    </span>
+                  )}
                 </span>
               )}
               </>
