@@ -1,5 +1,6 @@
 import axios, { type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios'
 import { useAuthStore } from '../stores/useAuthStore'
+import { userMessageFor } from './errorMessages'
 
 export const apiClient = axios.create({
   baseURL: import.meta.env.DEV ? '/' : import.meta.env.VITE_API_BASE_URL,
@@ -65,9 +66,10 @@ export async function request(config: AxiosRequestConfig, fallbackMessage: strin
         { cause: error },
       )
     }
-    throw new ApiError(serverMessage(failed.data) ?? fallbackMessage, {
+    const code = serverCode(failed.data)
+    throw new ApiError(userMessageFor(code) ?? serverMessage(failed.data) ?? fallbackMessage, {
       status: failed.status,
-      code: serverCode(failed.data),
+      code,
       details: (failed.data as { error?: unknown } | null)?.error,
       retryAfter: retryAfterSeconds(failed.headers['retry-after']),
       cause: error,
@@ -79,7 +81,8 @@ export async function request(config: AxiosRequestConfig, fallbackMessage: strin
   // 삭제처럼 응답 본문이 없는 API에만 명시적으로 허용한다. 실패 봉투는 그대로 검사한다.
   if (options.allowEmptyResponse && (data == null || data === '')) return null
   if ((data as { isSuccess?: unknown } | null)?.isSuccess !== true) {
-    throw new ApiError(serverMessage(data) ?? fallbackMessage, { status: response.status, code: serverCode(data), details: (data as { error?: unknown } | null)?.error })
+    const code = serverCode(data)
+    throw new ApiError(userMessageFor(code) ?? serverMessage(data) ?? fallbackMessage, { status: response.status, code, details: (data as { error?: unknown } | null)?.error })
   }
   return (data as { result?: unknown }).result ?? null
 }
