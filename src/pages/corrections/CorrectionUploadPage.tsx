@@ -84,6 +84,13 @@ export default function CorrectionUploadPage() {
   const [analytics] = useState(() => createCorrectionFlow(trackEvent))
   const [title, setTitle] = useState('')
   const [studentId, setStudentId] = useState(() => selectedStudent?.id ?? '')
+  const routeStudentId = selectedStudent?.id ?? ''
+  const [previousRouteStudentId, setPreviousRouteStudentId] = useState(routeStudentId)
+  // 라우트의 학생 ID가 바뀔 때만 선택을 갱신하고, 그 외에는 직접 고른 값을 유지한다.
+  if (previousRouteStudentId !== routeStudentId) {
+    setPreviousRouteStudentId(routeStudentId)
+    setStudentId(routeStudentId)
+  }
   const [levels, setLevels] = useState(loadLevels)
   const [qrOpen, setQrOpen] = useState(false)
   const [pages, setPages] = useState<UploadPage[]>([])

@@ -12,6 +12,11 @@ import StudentDetailPage from './pages/students/detail/StudentDetailPage'
 import StudentInfoPage from './pages/students/detail/StudentInfoPage'
 import StudentWorksheetsPage from './pages/students/detail/StudentWorksheetsPage'
 import StudentSavedWorksheetPage from './pages/students/detail/StudentSavedWorksheetPage'
+import TeacherAccess from './pages/teachers/TeacherAccess'
+import TeachersPage from './pages/teachers/TeachersPage'
+import TeacherDetailPage from './pages/teachers/TeacherDetailPage'
+import TeacherWorksheets from './pages/teachers/TeacherWorksheets'
+import TeacherSavedWorksheetPage from './pages/teachers/TeacherSavedWorksheetPage'
 import { useAuthStore } from './stores/useAuthStore'
 
 const StudentGrowthPage = lazy(() => import('./pages/students/detail/StudentGrowthPage'))
@@ -37,8 +42,14 @@ function App() {
           <Route path="worksheets/:worksheetId" element={<StudentSavedWorksheetPage />} />
           <Route path="info" element={<StudentInfoPage />} />
         </Route>
+        <Route path="teachers" element={<TeacherAccess />}>
+          <Route index element={<TeachersPage />} />
+          <Route path=":teacherId" element={<TeacherDetailPage />}>
+            <Route index element={<TeacherWorksheets />} />
+            <Route path="worksheets/:worksheetId" element={<TeacherSavedWorksheetPage />} />
+          </Route>
+        </Route>
         {/* 페이지 구현 후 null을 해당 페이지 컴포넌트로 교체합니다. */}
-        <Route path="teachers/*" element={null} />
         <Route path="help/*" element={null} />
       </Route>
       <Route path="*" element={<Navigate to={isAuthenticated ? '/main' : '/'} replace />} />
