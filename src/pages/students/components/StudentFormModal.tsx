@@ -16,7 +16,6 @@ type StudentFormModalProps = {
   classOptions: readonly SelectOption[]
   studentToEdit?: Student
 }
-const CUSTOM_CLASS = '__custom_class__'
 
 function FieldLabel({ children, required = false }: { children: string; required?: boolean }) {
   return <p aria-hidden="true" className="text-label2-semibold text-text-neutral-default">{children}{required && <span className="text-text-brand-strong">*</span>}</p>
@@ -26,12 +25,11 @@ export default function StudentFormModal({ onClose, onCreate, onUseExisting, gra
   const headingId = useId()
   const nameRef = useRef<HTMLInputElement>(null)
   const gradeRef = useRef<HTMLButtonElement>(null)
-  const classRef = useRef<HTMLInputElement>(null)
+  const classRef = useRef<HTMLButtonElement>(null)
   const studentPhoneRef = useRef<HTMLInputElement>(null)
   const guardianPhoneRef = useRef<HTMLInputElement>(null)
   const busy = useRef(false)
   const [draft, setDraft] = useState<StudentDraft>(() => studentToEdit ? { name: studentToEdit.name, grade: studentToEdit.grade, className: studentToEdit.className, studentPhone: studentToEdit.studentPhone, guardianPhone: studentToEdit.guardianPhone } : { name: '', grade: '', className: '', studentPhone: '', guardianPhone: '' })
-  const [customClass, setCustomClass] = useState(false)
   const [errors, setErrors] = useState<StudentFormErrors>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [serverError, setServerError] = useState('')
@@ -88,8 +86,8 @@ export default function StudentFormModal({ onClose, onCreate, onUseExisting, gra
             </div>
             <div className="flex min-w-0 flex-col gap-ds-8">
               <FieldLabel>반</FieldLabel>
-              <Select disabled={isSubmitting} label="반 선택" variant="filter" placeholder="반 선택" options={[{ value: '', label: '반 미배정' }, ...classOptions, { value: CUSTOM_CLASS, label: '직접 입력' }]} value={customClass ? CUSTOM_CLASS : draft.className} onValueChange={value => { setCustomClass(value === CUSTOM_CLASS); update('className', value === CUSTOM_CLASS ? '' : value) }} className="min-w-full [&>button]:px-ds-12" />
-              {customClass && <TextField ref={classRef} label="반 이름" fullWidth disabled={isSubmitting} state="default" clearable={false} maxLength={100} placeholder="반 이름을 입력해주세요." value={draft.className} onValueChange={value => update('className', value)} error={errors.className} className="[&>div]:rounded-ds-small" />}
+              <Select ref={classRef} disabled={isSubmitting} label="반 선택" aria-invalid={Boolean(errors.className)} aria-describedby={errors.className ? `${headingId}-class-error` : undefined} variant="filter" placeholder="반 선택" options={[{ value: '', label: '반 미배정' }, ...classOptions]} value={draft.className} onValueChange={value => update('className', value)} className={`min-w-full [&>button]:px-ds-12 ${errors.className ? '[&>button]:border-border-accent-error' : ''}`} />
+              {errors.className && <p id={`${headingId}-class-error`} role="alert" className="text-caption text-text-accent-red">{errors.className}</p>}
             </div>
           </div>
           <div className="grid grid-cols-2 gap-ds-16">
