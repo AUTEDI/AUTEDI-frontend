@@ -504,6 +504,9 @@ export default function CorrectionReviewPage() {
             analytics.manual('region_selected', { source: 'canvas', tab, tool, kind })
             setDraft({ region, tool })
           }}
+          onDraftMove={(region) => {
+            setDraft((prev) => prev && { ...prev, region })
+          }}
           notePositions={notePositions}
           onNoteMove={(key, position) => setNotePositions((prev) => ({ ...prev, [key]: position }))}
         />

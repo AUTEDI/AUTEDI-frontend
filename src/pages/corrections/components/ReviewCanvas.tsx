@@ -245,6 +245,7 @@ type Gesture =
   | { type: 'pan'; clientX: number; clientY: number; panX: number; panY: number }
   | { type: 'move'; key: string; clientX: number; clientY: number; x0: number; y0: number; dx: number; dy: number; moved: boolean }
   | { type: 'note'; key: string; clientX: number; clientY: number; x0: number; y0: number; x: number; y: number; moved: boolean }
+  | { type: 'draft'; x0: number; y0: number; dx: number; dy: number }
 
 /** 메모의 왼쪽 위 자리(사진 기준 0~1). 옆 여백에 있으면 0보다 작거나 1보다 크다. */
 export type NotePosition = { x: number; y: number }
@@ -277,6 +278,8 @@ export type ReviewCanvasProps = {
   /** 사진에서 골라 둔, 아직 저장하지 않은 수기 첨삭 영역 */
   draft: { region: Region; tool: CommentTool } | null
   onDraw: (region: Region) => void
+  /** 그어 두고 아직 저장하지 않은 수기 첨삭 표시를 끌어 옮겼을 때 */
+  onDraftMove?: (region: Region) => void
   /** 선생님이 옮긴 메모 자리. 키는 'ai-{첨삭 ID}' 또는 'comment-{코멘트 ID}'다. 없으면 기본 자리에 둔다. */
   notePositions: Readonly<Record<string, NotePosition>>
   onNoteMove: (key: string, position: NotePosition) => void
@@ -307,6 +310,7 @@ export default function ReviewCanvas({
   kind,
   draft,
   onDraw,
+  onDraftMove,
   notePositions,
   onNoteMove,
   readOnly = false,
@@ -408,7 +412,10 @@ export default function ReviewCanvas({
             width: Math.abs(gesture.x1 - gesture.x0),
             height: Math.min(gesture.y0, commentLineBox),
           }
-  const preview = drawRect ? { region: drawRect, tool: tool ?? 'UNDERLINE' } : draft?.region.pageId === page.id ? draft : null
+  // 그어 둔(저장 전) 표시를 끌고 있으면 옮긴 자리로 보여준다.
+  const movedDraft =
+    draft && gesture?.type === 'draft' ? { ...draft, region: { ...draft.region, x: draft.region.x + gesture.dx, y: draft.region.y + gesture.dy } } : draft
+  const preview = drawRect ? { region: drawRect, tool: tool ?? 'UNDERLINE' } : movedDraft?.region.pageId === page.id ? movedDraft : null
 
   // 메모: AI 첨삭은 고칠 말(삭제는 메모 없음), 수기 첨삭은 코멘트.
   // 기본 자리는 위치가 확실하면 표시 바로 위, 서버가 위치를 확신하지 못하면 사진 옆 여백이다.
@@ -625,6 +632,10 @@ export default function ReviewCanvas({
               if (gesture.type === 'draw') {
                 const { x, y } = pointOf(event)
                 setGesture({ ...gesture, x1: x, y1: y })
+              } else if (gesture.type === 'draft') {
+                if (!draft) return
+                const { x, y } = pointOf(event)
+                setGesture({ ...gesture, ...limitShift([draft.region], x - gesture.x0, y - gesture.y0) })
               } else if (gesture.type === 'pan') {
                 setPan({ pageId: page.id, x: gesture.panX + event.clientX - gesture.clientX, y: gesture.panY + event.clientY - gesture.clientY })
               } else if (gesture.type === 'note') {
@@ -649,6 +660,8 @@ export default function ReviewCanvas({
               if (gesture?.type === 'draw') {
                 // 너무 작게 끈 것은 클릭으로 보고 무시한다. 삽입(∨)은 크기가 고정이라 누르기만 해도 놓는다.
                 if (drawRect && (tool === 'CARET' || drawRect.width > 0.01)) onDraw({ pageId: page.id, ...drawRect })
+              } else if (gesture?.type === 'draft') {
+                if (movedDraft && (gesture.dx || gesture.dy)) onDraftMove?.(movedDraft.region)
               } else if (gesture?.type === 'move') {
                 const isAi = gesture.key.startsWith('ai-')
                 const id = Number(gesture.key.slice(gesture.key.indexOf('-') + 1))
@@ -816,9 +829,21 @@ export default function ReviewCanvas({
                 </button>
               ))}
 
-              {/* 긋고 있거나 그어 둔 수기 첨삭: 그 도구 모양(선·화살표·∨)만 미리 보여준다. */}
+              {/* 긋고 있거나 그어 둔 수기 첨삭: 그 도구 모양(선·화살표·∨)만 미리 보여준다. 그어 둔 것은 저장 전에도 끌어 옮길 수 있다. */}
               {preview && (
-                <span aria-hidden="true" className={`pointer-events-none absolute ${toneOf(kind)}`} style={regionStyle(preview.region)}>
+                <span
+                  aria-hidden="true"
+                  className={`absolute ${toneOf(kind)} ${!drawRect && onDraftMove ? 'cursor-move touch-none' : 'pointer-events-none'}`}
+                  style={regionStyle(preview.region)}
+                  onPointerDown={(event) => {
+                    if (drawRect || !onDraftMove || event.button !== 0) return
+                    // 새로 긋기(사진 틀의 pointerdown)로 넘어가지 않게 막고, 이어지는 움직임은 사진 틀이 받는다.
+                    event.stopPropagation()
+                    photoRef.current!.setPointerCapture(event.pointerId)
+                    const { x, y } = pointOf(event)
+                    setGesture({ type: 'draft', x0: x, y0: y, dx: 0, dy: 0 })
+                  }}
+                >
                   <Mark shape={SHAPE_BY_HIGHLIGHT[preview.tool]} thick />
                 </span>
               )}
