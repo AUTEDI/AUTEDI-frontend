@@ -5,7 +5,7 @@ import type { Student } from '../../types/student'
 import StudentCard from './components/StudentCard'
 import StudentFilterBar from './components/StudentFilterBar'
 import StudentFormModal from './components/StudentFormModal'
-import type { StudentFilters } from './studentFilters'
+import { UNASSIGNED_CLASS, type StudentFilters } from './studentFilters'
 import useStudents from './useStudents'
 
 const initialFilters: StudentFilters = { query: '', grade: '', className: '' }
@@ -84,7 +84,7 @@ export default function StudentsPage() {
                 {moreError && <p role="alert" className="text-label2-medium text-text-accent-red">{moreError}</p>}
                 <ActionButton size="md" variant="secondary" disabled={isLoadingMore || !canLoadMore} onClick={() => void loadMore()}>{isLoadingMore ? '불러오는 중…' : moreError ? '다시 불러오기' : `더 보기 (${list.items.length}/${list.total})`}</ActionButton>
               </div>}
-            </>) : <p className="flex min-h-[180px] items-center justify-center text-body2-regular text-text-neutral-subtle">{filters.query.trim() || filters.grade || filters.className ? '검색 조건에 맞는 학생이 없어요.' : '아직 등록된 학생이 없어요.'}</p>}
+            </>) : <p className="flex min-h-[180px] items-center justify-center text-body2-regular text-text-neutral-subtle">{filters.query.trim() || filters.grade || filters.className || filters.className === UNASSIGNED_CLASS ? '검색 조건에 맞는 학생이 없어요.' : '아직 등록된 학생이 없어요.'}</p>}
           </>
         )}
       </section>

@@ -6,8 +6,8 @@ import ReviewCanvas from '../../pages/corrections/components/ReviewCanvas'
 import { loadPageImage } from '../../pages/corrections/pageImages'
 import useScopedRequest from '../../hooks/useScopedRequest'
 
-export default function SavedWorksheetView({ scope, studentName = '학생', worksheetId, backTo }: { scope: string; studentName?: string; worksheetId: number; backTo: string }) {
-  const load = useCallback((signal: AbortSignal) => getSavedReview(worksheetId, signal), [worksheetId])
+export default function SavedWorksheetView({ scope, studentId, studentName = '학생', worksheetId, backTo }: { scope: string; studentId?: string; studentName?: string; worksheetId: number; backTo: string }) {
+  const load = useCallback((signal: AbortSignal) => getSavedReview(worksheetId, signal, studentId), [worksheetId, studentId])
   const { data: review, error, isLoading, reload } = useScopedRequest(scope, `saved:${worksheetId}`, load)
   const [selectedPage, setSelectedPage] = useState<number | null>(null)
   const [image, setImage] = useState<{ pageId?: number; url?: string; error?: string }>({})

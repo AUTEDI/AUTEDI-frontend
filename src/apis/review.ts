@@ -109,13 +109,20 @@ export async function getReview(worksheetId: number): Promise<Review> {
   return toReview(result)
 }
 
-/** 학생 첨삭 결과물은 현재 작업본 대신 마지막 저장본을 읽는다. */
-export async function getSavedReview(worksheetId: number, signal?: AbortSignal): Promise<Review> {
+/** 마지막 저장본을 읽고, 학생 상세에서 요청하면 저장본의 학생 연결도 확인한다. */
+export async function getSavedReview(worksheetId: number, signal?: AbortSignal, expectedStudentId?: string): Promise<Review> {
   const result = record(await request(
     { method: 'get', url: `/api/v1/worksheets/${worksheetId}/saved-result`, headers: authHeader(), signal },
     '저장된 첨삭 결과물을 불러오지 못했어요.',
   ))
-  return toReview(record(result.review))
+  const review = record(result.review)
+  if (expectedStudentId !== undefined) {
+    const studentId = record(record(review.worksheet).student).studentId
+    if (!Number.isSafeInteger(studentId) || String(studentId) !== expectedStudentId) {
+      throw new ApiError('이 학생의 첨삭 결과물이 아니에요.', { status: 404 })
+    }
+  }
+  return toReview(review)
 }
 
 function toReview(result: Record<string, unknown>): Review {
