@@ -387,6 +387,13 @@ export default function CorrectionReviewPage() {
   // 임시 저장·첨삭 완료 요청 중인지와 실패 문구
   const [saving, setSaving] = useState<'draft' | 'complete' | null>(null)
   const [saveError, setSaveError] = useState('')
+  // 임시 저장에 성공하면 잠깐 "임시 저장했어요"를 보여준다. 화면은 그대로 둔다.
+  const [draftSaved, setDraftSaved] = useState(false)
+  useEffect(() => {
+    if (!draftSaved) return
+    const timer = setTimeout(() => setDraftSaved(false), 3000)
+    return () => clearTimeout(timer)
+  }, [draftSaved])
   const saveFailed = (error: unknown, fallback: string) =>
     setSaveError(isMissingInfo(error) ? MISSING_INFO_MESSAGE : writeError(error, fallback))
 
@@ -394,10 +401,12 @@ export default function CorrectionReviewPage() {
     if (!review) return
     setSaving('draft')
     setSaveError('')
+    setDraftSaved(false)
     try {
-      await saveDraft(worksheetId)
-      analytics.record('Correction Review Left', { reason: 'temporary_save_button' })
-      navigate('/main')
+      const etag = await saveDraft(worksheetId)
+      setReview((prev) => prev && { ...prev, saveStatus: 'TEMP_SAVED', worksheetEtag: etag ?? prev.worksheetEtag })
+      analytics.record('Correction Review Draft Saved')
+      setDraftSaved(true)
     } catch (error) {
       saveFailed(error, '임시 저장하지 못했어요.')
     } finally {
@@ -644,7 +653,12 @@ export default function CorrectionReviewPage() {
                 </ActionButton>
               </div>
             ) : (
-              <div className="flex justify-end gap-ds-8">
+              <div className="flex items-center justify-end gap-ds-8">
+                {draftSaved && (
+                  <p role="status" className="text-body2-regular text-text-neutral-muted">
+                    임시 저장했어요
+                  </p>
+                )}
                 <ActionButton size="md" variant="secondary" disabled={saving !== null} onClick={() => void saveAsDraft()}>
                   {saving === 'draft' ? '저장 중…' : '임시 저장'}
                 </ActionButton>
