@@ -50,7 +50,7 @@ function StudentDetailContent({ studentId, load }: { studentId: string; load: (s
           </div>
         </header>
         <Outlet context={{ student, onStudentSaved: updateData } satisfies StudentDetailContext} />
-        {deleteOpen && canDeleteStudent && <DeleteConfirmationModal title="학생 삭제" onClose={() => setDeleteOpen(false)}
+        {deleteOpen && canDeleteStudent && <DeleteConfirmationModal title={`${student.name} 학생을 퇴원 처리하시겠어요?`} confirmLabel="퇴원 처리" onClose={() => setDeleteOpen(false)}
           onDelete={async signal => {
             if (useAuthStore.getState().user !== user || user?.role !== 'DIRECTOR') throw new Error('학생 삭제는 원장만 할 수 있어요.')
             await deleteStudent(studentId, signal)
@@ -59,8 +59,7 @@ function StudentDetailContent({ studentId, load }: { studentId: string; load: (s
             studentListCache.invalidate(user)
             navigate('/students', { replace: true })
           }}>
-          <p>{student.name} 학생을 퇴원 처리하고 학생 목록에서 삭제할까요?</p>
-          <p className="mt-ds-8">기존 첨삭 결과물, 지도 메모와 AI 인사이트는 보존돼요.</p>
+          <p>기존 첨삭·메모·인사이트는 보존돼요.</p>
         </DeleteConfirmationModal>}
       </>}
     </div>

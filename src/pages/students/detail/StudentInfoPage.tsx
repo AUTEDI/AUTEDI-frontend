@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { createStudentMemo, deleteStudentMemo, getStudentMemos } from '../../../apis/studentReports'
 import editIcon from '../../../assets/students/edit.svg'
@@ -19,11 +19,33 @@ const memoDate = (value: string) => {
   return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'numeric', day: 'numeric' }).format(date)
 }
 function AddMemoModal({ studentId, onClose, onSaved }: { studentId: string; onClose: () => void; onSaved: () => void }) {
-  const headingId = useId(), inputId = useId()
+  const headingId = useId(), inputId = useId(), exitHeadingId = useId()
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const cancelExitRef = useRef<HTMLButtonElement>(null)
+  const selectionRef = useRef({ start: 0, end: 0 })
   const [content, setContent] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [confirmExit, setConfirmExit] = useState(false)
   const busy = useRef(false)
+
+  useEffect(() => {
+    if (confirmExit) cancelExitRef.current?.focus()
+    else {
+      inputRef.current?.focus()
+      inputRef.current?.setSelectionRange(selectionRef.current.start, selectionRef.current.end)
+    }
+  }, [confirmExit])
+
+  function requestClose() {
+    if (busy.current) return
+    if (!content.trim()) { onClose(); return }
+    selectionRef.current = { start: inputRef.current?.selectionStart ?? content.length, end: inputRef.current?.selectionEnd ?? content.length }
+    setConfirmExit(true)
+  }
+
+  function continueWriting() { setConfirmExit(false) }
+
   async function save() {
     if (busy.current) return
     if (!content.trim()) { setError('메모 내용을 입력해주세요.'); return }
@@ -35,11 +57,20 @@ function AddMemoModal({ studentId, onClose, onSaved }: { studentId: string; onCl
     catch (error) { setError(error instanceof Error ? error.message : '메모를 저장하지 못했어요.') }
     finally { busy.current = false; setSaving(false) }
   }
-  return <Modal open onClose={onClose} closeDisabled={saving} labelledBy={headingId} title="메모 추가">
-    <form className="px-ds-48" onSubmit={event => { event.preventDefault(); void save() }}>
-      <div className="py-ds-20"><div className="flex h-[200px] flex-col rounded-ds-medium bg-background-neutral-weak p-ds-16"><label htmlFor={inputId} className="sr-only">지도 메모 내용</label><textarea id={inputId} autoFocus maxLength={1000} disabled={saving} value={content} onChange={event => { setContent(event.target.value); setError('') }} aria-invalid={Boolean(error)} aria-describedby={error ? `${inputId}-error` : undefined} placeholder="학생 지도에 필요한 내용을 입력해주세요." className="min-h-0 w-full flex-1 resize-none bg-transparent text-label1-medium text-text-neutral-default outline-none placeholder:text-text-neutral-muted" /><p className="mt-ds-4 text-right text-caption text-text-neutral-muted">{content.length}/1,000</p></div>{error && <p id={`${inputId}-error`} role="alert" className="text-body2-regular text-text-accent-red">{error}</p>}</div>
-      <div className="flex gap-ds-12 pt-ds-24 pb-ds-48"><ActionButton size="md" variant="secondary" disabled={saving} className="flex-1" onClick={onClose}>취소</ActionButton><ActionButton size="md" type="submit" disabled={saving} className="flex-1">{saving ? '저장 중…' : '추가하기'}</ActionButton></div>
-    </form>
+  return <Modal open onClose={confirmExit ? continueWriting : requestClose} closeDisabled={saving} labelledBy={confirmExit ? exitHeadingId : headingId} title={confirmExit ? undefined : '메모 추가'} variant={confirmExit ? 'confirmation' : 'default'}>
+    {confirmExit ? <div className="px-ds-48">
+      <div className="flex flex-col gap-ds-8 py-ds-36 text-center">
+        <h2 id={exitHeadingId} className="text-h3 text-text-neutral-default">아직 메모 저장이 완료되지 않았어요<br />이대로 나가시겠어요?</h2>
+        <p className="text-body1-regular text-ds-gray-400">작성한 메모 내용은 저장되지 않아요</p>
+      </div>
+      <div className="flex gap-ds-12 pt-ds-24 pb-ds-48">
+        <ActionButton size="md" className="min-w-0 flex-1" onClick={onClose}>나가기</ActionButton>
+        <ActionButton ref={cancelExitRef} size="md" variant="secondary" className="min-w-0 flex-1" onClick={continueWriting}>취소</ActionButton>
+      </div>
+    </div> : <form className="px-ds-48" onSubmit={event => { event.preventDefault(); void save() }}>
+      <div className="py-ds-20"><div className="flex h-[200px] flex-col rounded-ds-medium bg-background-neutral-weak p-ds-16"><label htmlFor={inputId} className="sr-only">지도 메모 내용</label><textarea ref={inputRef} id={inputId} autoFocus maxLength={1000} disabled={saving} value={content} onChange={event => { setContent(event.target.value); setError('') }} aria-invalid={Boolean(error)} aria-describedby={error ? `${inputId}-error` : undefined} placeholder="선생님 코멘트를 입력해주세요." className="min-h-0 w-full flex-1 resize-none bg-transparent text-label1-medium text-text-neutral-default outline-none placeholder:text-ds-gray-400" /><p className="mt-ds-4 text-right text-label3-semibold text-ds-gray-400">{content.length}/1000</p></div>{error && <p id={`${inputId}-error`} role="alert" className="text-body2-regular text-text-accent-red">{error}</p>}</div>
+      <div className="flex gap-ds-12 pt-ds-24 pb-ds-48"><ActionButton size="md" variant="secondary" disabled={saving} className="flex-1" onClick={requestClose}>취소</ActionButton><ActionButton size="md" type="submit" disabled={saving || !content.trim()} className="flex-1">{saving ? '저장 중…' : '추가하기'}</ActionButton></div>
+    </form>}
   </Modal>
 }
 
@@ -78,7 +109,7 @@ export default function StudentInfoPage() {
     </div>
     {editing && <StudentFormModal studentToEdit={student} onClose={() => setEditing(false)} gradeOptions={gradeOptions} classOptions={student.className ? [{ value: student.className, label: student.className }] : []} onUseExisting={candidate => navigate(`/students/${candidate.id}/info`)} onCreate={saved => { onStudentSaved(saved); studentListCache.invalidate(useAuthStore.getState().user); setEditing(false); setNotice('학생 정보를 저장했어요.') }} />}
     {addingMemo && <AddMemoModal studentId={student.id} onClose={() => setAddingMemo(false)} onSaved={() => { setAddingMemo(false); setPage(0); reload(); setNotice('지도 메모를 저장했어요.') }} />}
-    {deletingMemo && canDeleteSelectedMemo && <DeleteConfirmationModal title="지도 메모 삭제" onClose={() => setDeletingMemo(null)}
+    {deletingMemo && canDeleteSelectedMemo && <DeleteConfirmationModal title="지도 메모를 삭제하시겠어요?" onClose={() => setDeletingMemo(null)}
       onDelete={async signal => {
         if (useAuthStore.getState().user !== user || !canDeleteSelectedMemo) throw new Error('이 메모를 삭제할 권한이 없어요.')
         await deleteStudentMemo(student.id, deletingMemo.id, signal)
@@ -94,7 +125,7 @@ export default function StudentInfoPage() {
         setNotice('지도 메모를 삭제했어요.')
         reload()
       }}>
-      <p>이 지도 메모를 삭제할까요? 삭제한 메모는 복원할 수 없어요.</p>
+      <p>삭제한 메모는 복원할 수 없어요.</p>
     </DeleteConfirmationModal>}
   </>
 }

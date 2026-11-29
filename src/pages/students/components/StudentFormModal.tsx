@@ -78,8 +78,7 @@ export default function StudentFormModal({ onClose, onCreate, onUseExisting, gra
         <div className="flex flex-col gap-ds-16 py-ds-32">
           <div className="flex flex-col gap-ds-8">
             <FieldLabel required>이름</FieldLabel>
-            <TextField ref={nameRef} label="학생 이름" aria-required="true" fullWidth autoFocus={!studentToEdit} readOnly={Boolean(studentToEdit)} disabled={isSubmitting} clearable={false} maxLength={50} placeholder="학생 이름을 입력해주세요." value={draft.name} onValueChange={name => update('name', name)} error={errors.name} className="[&>div]:rounded-ds-small" />
-            {studentToEdit && <p className="text-caption text-text-neutral-muted">이름은 변경할 수 없어요.</p>}
+            <TextField ref={nameRef} label="학생 이름" aria-required="true" fullWidth autoFocus={!studentToEdit} readOnly={Boolean(studentToEdit)} title={studentToEdit ? '이름은 변경할 수 없어요.' : undefined} disabled={isSubmitting} state="default" clearable={false} maxLength={50} placeholder="학생 이름을 입력해주세요." value={draft.name} onValueChange={name => update('name', name)} error={errors.name} className="[&>div]:rounded-ds-small" />
           </div>
           <div className="grid grid-cols-2 gap-ds-16">
             <div className="flex min-w-0 flex-col gap-ds-8">
@@ -90,17 +89,17 @@ export default function StudentFormModal({ onClose, onCreate, onUseExisting, gra
             <div className="flex min-w-0 flex-col gap-ds-8">
               <FieldLabel>반</FieldLabel>
               <Select disabled={isSubmitting} label="반 선택" variant="filter" placeholder="반 선택" options={[{ value: '', label: '반 미배정' }, ...classOptions, { value: CUSTOM_CLASS, label: '직접 입력' }]} value={customClass ? CUSTOM_CLASS : draft.className} onValueChange={value => { setCustomClass(value === CUSTOM_CLASS); update('className', value === CUSTOM_CLASS ? '' : value) }} className="min-w-full [&>button]:px-ds-12" />
-              {customClass && <TextField ref={classRef} label="반 이름" fullWidth disabled={isSubmitting} clearable={false} maxLength={100} placeholder="반 이름을 입력해주세요." value={draft.className} onValueChange={value => update('className', value)} error={errors.className} className="[&>div]:rounded-ds-small" />}
+              {customClass && <TextField ref={classRef} label="반 이름" fullWidth disabled={isSubmitting} state="default" clearable={false} maxLength={100} placeholder="반 이름을 입력해주세요." value={draft.className} onValueChange={value => update('className', value)} error={errors.className} className="[&>div]:rounded-ds-small" />}
             </div>
           </div>
           <div className="grid grid-cols-2 gap-ds-16">
             <div className="flex min-w-0 flex-col gap-ds-8">
-              <FieldLabel required>학생 연락처</FieldLabel>
-              <TextField ref={studentPhoneRef} label="학생 연락처" aria-required="true" type="tel" fullWidth disabled={isSubmitting} clearable={false} maxLength={20} placeholder="010-000-0000" value={draft.studentPhone} onValueChange={value => update('studentPhone', value)} error={errors.studentPhone} className="[&>div]:rounded-ds-small" />
+              <FieldLabel>학생 연락처</FieldLabel>
+              <TextField ref={studentPhoneRef} label="학생 연락처" aria-required="true" type="tel" fullWidth disabled={isSubmitting} state="default" clearable={false} maxLength={20} placeholder="010-000-0000" value={draft.studentPhone} onValueChange={value => update('studentPhone', value)} error={errors.studentPhone} className={`[&>div]:rounded-ds-small ${studentToEdit ? '[&>div]:h-[46px] [&_input]:text-label1-semibold' : ''}`} />
             </div>
             <div className="flex min-w-0 flex-col gap-ds-8">
-              <FieldLabel required>학부모 연락처</FieldLabel>
-              <TextField ref={guardianPhoneRef} label="학부모 연락처" aria-required="true" type="tel" fullWidth disabled={isSubmitting} clearable={false} maxLength={20} placeholder="010-000-0000" value={draft.guardianPhone} onValueChange={value => update('guardianPhone', value)} error={errors.guardianPhone} className="[&>div]:rounded-ds-small" />
+              <FieldLabel>학부모 연락처</FieldLabel>
+              <TextField ref={guardianPhoneRef} label="학부모 연락처" aria-required="true" type="tel" fullWidth disabled={isSubmitting} state="default" clearable={false} maxLength={20} placeholder="010-000-0000" value={draft.guardianPhone} onValueChange={value => update('guardianPhone', value)} error={errors.guardianPhone} className={`[&>div]:rounded-ds-small ${studentToEdit ? '[&>div]:h-[46px] [&_input]:text-label1-semibold' : ''}`} />
             </div>
           </div>
           {serverError && <p role="alert" className="text-label2-medium text-text-accent-red">{serverError}</p>}
