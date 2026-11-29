@@ -181,14 +181,6 @@ export async function getSavedReview(worksheetId: number, signal?: AbortSignal, 
   return toReview(review)
 }
 
-/** 지금 학습지의 ETag. 첨삭을 고치면 학습지 ETag도 바뀔 수 있어 완료 직전에 새로 받는다. */
-async function getWorksheetEtag(worksheetId: number): Promise<string | null> {
-  const result = record(
-    await request({ method: 'get', url: `/api/v1/worksheets/${worksheetId}`, headers: authHeader() }, '학습지 정보를 불러오지 못했어요.'),
-  )
-  return typeof result.etag === 'string' ? result.etag : null
-}
-
 /** 임시 저장·첨삭 완료 결과: 새 학습지 ETag */
 const savedEtag = (value: unknown) => {
   const etag = record(value).etag
@@ -209,15 +201,17 @@ export async function saveDraft(worksheetId: number): Promise<string | null> {
   )
 }
 
-/** 첨삭을 최종 저장한다. 이후 이 학습지는 고칠 수 없다. 정확한 현재 학습지 ETag가 필요해 직전에 새로 받는다. */
-export async function completeWorksheet(worksheetId: number): Promise<string | null> {
-  const etag = await getWorksheetEtag(worksheetId)
+/**
+ * 첨삭을 최종 저장한다. 이후 이 학습지는 고칠 수 없다.
+ * worksheetEtag는 선생님이 화면에서 확인한 검토 스냅샷의 학습지 ETag다. 그 뒤 다른 곳에서 바뀌었으면 서버가 412로 막는다.
+ */
+export async function completeWorksheet(worksheetId: number, worksheetEtag: string | null): Promise<string | null> {
   return savedEtag(
     await request(
       {
         method: 'post',
         url: `/api/v1/worksheets/${worksheetId}/complete`,
-        headers: { ...authHeader(), ...(etag ? { 'If-Match': etag } : {}) },
+        headers: { ...authHeader(), ...(worksheetEtag ? { 'If-Match': worksheetEtag } : {}) },
       },
       '첨삭을 완료하지 못했어요. 다시 시도해 주세요.',
     ),

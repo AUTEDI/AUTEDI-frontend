@@ -432,11 +432,30 @@ export default function CorrectionReviewPage() {
     }
   }
 
+  // 같은 내용인지 비교할 때 쓰는 검토 스냅샷 지문: 첨삭·수기 첨삭의 ID와 ETag
+  const snapshotKey = (target: Review) =>
+    [...target.corrections.map((item) => `c${item.id}:${item.etag}`), ...target.comments.map((item) => `m${item.id}:${item.etag}`)].sort().join('|')
+
   const complete = async () => {
+    if (!review) return
+    // 작성 중인(저장 전) 수기 첨삭은 최종본에 들어가지 않으므로, 먼저 저장하거나 취소하게 한다.
+    if (draft || draftText.trim()) {
+      setSaveError('작성 중인 수기 첨삭이 있어요. 저장하거나 취소한 뒤 첨삭 완료를 눌러 주세요.')
+      return
+    }
     setSaving('complete')
     setSaveError('')
     try {
-      const etag = await completeWorksheet(worksheetId)
+      // 완료 직전에 최신 검토 내용을 받아, 화면에서 본 것과 다르면 완료하지 않고 최신 내용을 보여준 뒤 다시 확인받는다.
+      // 같으면 그 스냅샷의 학습지 ETag로 완료해, 그 사이 다른 곳에서 바뀌면 서버가 막게 한다(내가 고친 것은 ID·ETag를 바로 반영하므로 같다고 본다).
+      const latest = await getReview(worksheetId)
+      if (snapshotKey(latest) !== snapshotKey(review)) {
+        setReview((prev) => prev && { ...latest, pages: prev.pages })
+        void loadDeleted()
+        setSaveError('다른 곳에서 바뀐 내용이 있어 최신 내용으로 다시 불러왔어요. 확인한 뒤 다시 첨삭 완료를 눌러 주세요.')
+        return
+      }
+      const etag = await completeWorksheet(worksheetId, latest.worksheetEtag)
       setReview((prev) => prev && { ...prev, saveStatus: 'COMPLETED', worksheetEtag: etag ?? prev.worksheetEtag })
       setSelectedId(null)
       setTool(null)
