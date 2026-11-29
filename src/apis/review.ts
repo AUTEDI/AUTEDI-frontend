@@ -42,7 +42,7 @@ export type TeacherComment = {
   content: string
 }
 
-export type Review = { fileName: string; pages: ReviewPage[]; corrections: Correction[]; comments: TeacherComment[] }
+export type Review = { title: string; fileName: string; pages: ReviewPage[]; corrections: Correction[]; comments: TeacherComment[] }
 
 const record = (value: unknown) => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {})
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
@@ -139,7 +139,7 @@ function toReview(result: Record<string, unknown>): Review {
   const comments = (Array.isArray(result.comments) ? result.comments : [])
     .map(toComment)
     .filter((item): item is TeacherComment => item !== null)
-  return { fileName: text(record(worksheet.file).name), pages, corrections, comments }
+  return { title: text(worksheet.title), fileName: text(record(worksheet.file).name), pages, corrections, comments }
 }
 
 const IMAGE_TIMEOUT_MS = 60000
