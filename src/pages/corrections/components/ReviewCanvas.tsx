@@ -5,6 +5,7 @@ import { toneOf, type CommentKind, type CommentTool } from './commentTools'
 import { areaOf } from './correctionAreas'
 import EditorToolbar from './EditorToolbar'
 import ZoomControl from './ZoomControl'
+import useCanvasZoom from './useCanvasZoom'
 
 type Shape = 'underline' | 'strike' | 'caret-before' | 'caret-after' | 'caret' | 'arrow' | 'highlight' | 'box'
 
@@ -242,7 +243,7 @@ const DRAG_THRESHOLD = 3
 /** 사진 위에서 진행 중인 끌기: 영역 고르기, 사진 옮기기(확대 시), 첨삭 표시 옮기기 */
 type Gesture =
   | { type: 'draw'; x0: number; y0: number; x1: number; y1: number }
-  | { type: 'pan'; clientX: number; clientY: number; panX: number; panY: number }
+  | { type: 'pan'; clientX: number; clientY: number }
   | { type: 'move'; key: string; clientX: number; clientY: number; x0: number; y0: number; dx: number; dy: number; moved: boolean }
   | { type: 'note'; key: string; clientX: number; clientY: number; x0: number; y0: number; x: number; y: number; moved: boolean }
   | { type: 'draft'; x0: number; y0: number; dx: number; dy: number }
@@ -251,6 +252,8 @@ type Gesture =
 export type NotePosition = { x: number; y: number }
 
 export type ReviewCanvasProps = {
+  /** 저장본·최종 저장한 학습지: 표시 선택·페이지 전환·확대만 허용한다(도구 숨김, 표시 옮기기 불가). */
+  readOnly?: boolean
   title: string
   /** 학생 이름. 없으면 학생 칸을 그리지 않는다. */
   student: string
@@ -285,8 +288,6 @@ export type ReviewCanvasProps = {
   /** 선생님이 옮긴 메모 자리. 키는 'ai-{첨삭 ID}' 또는 'comment-{코멘트 ID}'다. 없으면 기본 자리에 둔다. */
   notePositions: Readonly<Record<string, NotePosition>>
   onNoteMove: (key: string, position: NotePosition) => void
-  /** 최종 저장한 학습지: 표시 도구를 숨기고 표시를 옮기지 못하게 한다(눌러서 고르기는 된다). */
-  readOnly?: boolean
 }
 
 /** 첨삭 검토 왼쪽: 페이지 목록과 첨삭 표시가 올라간 학습지 사진 */
@@ -318,17 +319,9 @@ export default function ReviewCanvas({
   onNoteMove,
   readOnly = false,
 }: ReviewCanvasProps) {
-  const [zoom, setZoom] = useState(1)
   const photoRef = useRef<HTMLDivElement>(null)
   // 메모 위치와 이동 범위를 px로 계산하려고 사진 크기를 잰다. 확대(transform)와 상관없는 원래 크기다.
-  const [size, setSize] = useState({ width: 0, height: 0 })
-  useEffect(() => {
-    const photo = photoRef.current
-    if (!photo) return
-    const observer = new ResizeObserver(() => setSize({ width: photo.offsetWidth, height: photo.offsetHeight }))
-    observer.observe(photo)
-    return () => observer.disconnect()
-  }, [])
+  const [size, setSize] = useState({ width: 0, height: 0, viewportWidth: 0, viewportHeight: 0 })
   const [gesture, setGesture] = useState<Gesture | null>(null)
   // 처음 받은 AI 첨삭. 메모 자동 배치는 이것으로만 계산해, 선생님이 표시·메모를 옮기거나 지워도 다른 메모가 움직이지 않는다.
   const [serverCorrections] = useState(corrections)
@@ -336,15 +329,42 @@ export default function ReviewCanvas({
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null)
   // 확대했을 때 사진을 옮긴 거리(px). 다른 페이지거나 100% 이하면 쓰지 않는다.
   const [pan, setPan] = useState({ pageId, x: 0, y: 0 })
-  const drawing = tool !== null
+  const drawing = !readOnly && tool !== null
   const index = Math.max(0, pages.findIndex((page) => page.id === pageId))
   const page = pages[index]
   const ratio = page.width / page.height
   const photoReady = Boolean(imageUrls[page.id]) && loadedSrc === imageUrls[page.id]
+  const panLimits = (scale: number) => ({
+    x: Math.max(0, (size.width * scale - size.viewportWidth) / 2),
+    y: Math.max(0, (size.height * scale - size.viewportHeight) / 2),
+  })
+  function movePan(deltaX: number, deltaY: number, scale: number) {
+    const { x: maxX, y: maxY } = panLimits(scale)
+    if (maxX === 0 && maxY === 0) return false
+    setPan(previous => {
+      const x = previous.pageId === page.id ? clamp(previous.x, -maxX, maxX) : 0
+      const y = previous.pageId === page.id ? clamp(previous.y, -maxY, maxY) : 0
+      return { pageId: page.id, x: clamp(x + deltaX, -maxX, maxX), y: clamp(y + deltaY, -maxY, maxY) }
+    })
+    return true
+  }
+  const { viewportRef, zoom, setZoom } = useCanvasZoom((deltaX, deltaY, scale) => movePan(-deltaX, -deltaY, scale))
 
-  // 확대한 만큼만 옮길 수 있게 막아 사진이 틀 밖으로 사라지지 않게 한다.
-  const maxPanX = (size.width * (zoom - 1)) / 2
-  const maxPanY = (size.height * (zoom - 1)) / 2
+  useEffect(() => {
+    const photo = photoRef.current
+    const viewport = viewportRef.current
+    if (!photo || !viewport) return
+    const observer = new ResizeObserver(() => setSize({
+      width: photo.offsetWidth, height: photo.offsetHeight,
+      viewportWidth: viewport.clientWidth, viewportHeight: viewport.clientHeight,
+    }))
+    observer.observe(photo)
+    observer.observe(viewport)
+    return () => observer.disconnect()
+  }, [viewportRef])
+
+  // 화면에 이미 전부 들어오는 방향은 고정하고, 잘린 부분만큼만 이동한다.
+  const { x: maxPanX, y: maxPanY } = panLimits(zoom)
   const panX = pan.pageId === page.id && zoom > 1 ? clamp(pan.x, -maxPanX, maxPanX) : 0
   const panY = pan.pageId === page.id && zoom > 1 ? clamp(pan.y, -maxPanY, maxPanY) : 0
 
@@ -377,6 +397,12 @@ export default function ReviewCanvas({
   const startMove = (event: PointerEvent, key: string) => {
     if (event.button !== 0) return
     event.stopPropagation()
+    if (readOnly) {
+      const id = Number(key.slice(key.indexOf('-') + 1))
+      if (key.startsWith('ai-')) onSelect(id)
+      else onSelectComment(id)
+      return
+    }
     // 이어지는 움직임은 사진 틀이 모두 받아 처리한다.
     photoRef.current!.setPointerCapture(event.pointerId)
     const { x, y } = pointOf(event)
@@ -418,7 +444,8 @@ export default function ReviewCanvas({
   // 그어 둔(저장 전) 표시를 끌고 있으면 옮긴 자리로 보여준다.
   const movedDraft =
     draft && gesture?.type === 'draft' ? { ...draft, region: { ...draft.region, x: draft.region.x + gesture.dx, y: draft.region.y + gesture.dy } } : draft
-  const preview = drawRect ? { region: drawRect, tool: tool ?? 'UNDERLINE' } : movedDraft?.region.pageId === page.id ? movedDraft : null
+  // 최종 저장한 학습지에서는 긋기·미리보기를 하지 않는다.
+  const preview = readOnly ? null : drawRect ? { region: drawRect, tool: tool ?? 'UNDERLINE' } : movedDraft?.region.pageId === page.id ? movedDraft : null
 
   // 메모: AI 첨삭은 고칠 말(삭제는 메모 없음), 수기 첨삭은 코멘트.
   // 기본 자리는 위치가 확실하면 표시 바로 위, 서버가 위치를 확신하지 못하면 사진 옆 여백이다.
@@ -560,7 +587,7 @@ export default function ReviewCanvas({
   const cursor = drawing ? 'cursor-crosshair' : gesture?.type === 'pan' ? 'cursor-grabbing' : zoom > 1 ? 'cursor-grab' : ''
 
   // 손 모드에서만 표시를 누르고 끌어 옮길 수 있다. 도구를 켜면 영역 고르기를 막지 않게 비켜 둔다.
-  const markInteraction = drawing ? 'pointer-events-none' : 'cursor-move touch-none'
+  const markInteraction = drawing ? 'pointer-events-none' : readOnly ? 'cursor-pointer' : 'cursor-move touch-none'
 
   return (
     <div className="flex min-w-px flex-1 flex-col gap-ds-16 rounded-ds-large bg-background-neutral-weak px-ds-24 py-ds-20 font-sans">
@@ -613,13 +640,16 @@ export default function ReviewCanvas({
 
         {/* PDF 저장은 이 영역(사진 + 첨삭 표시 + 옆 여백 메모)을 이미지로 뜬다. 사진이 다 뜨면 data-ready가 true다. */}
         <div
+          ref={viewportRef}
+          role="region"
+          aria-label="학습지 캔버스"
           data-export-photo
           data-ready={photoReady}
           className="flex min-w-px flex-1 items-center justify-center overflow-hidden px-ds-24 [container-type:size]"
         >
           <div
             ref={photoRef}
-            className={`relative shrink-0 touch-none ${gesture ? '' : 'transition-transform'} ${cursor}`}
+            className={`relative shrink-0 touch-none ${cursor}`}
             style={photoStyle}
             onPointerDown={(event) => {
               if (event.button !== 0) return
@@ -629,7 +659,7 @@ export default function ReviewCanvas({
                 setGesture({ type: 'draw', x0: x, y0: y, x1: x, y1: y })
               } else if (zoom > 1) {
                 event.currentTarget.setPointerCapture(event.pointerId)
-                setGesture({ type: 'pan', clientX: event.clientX, clientY: event.clientY, panX, panY })
+                setGesture({ type: 'pan', clientX: event.clientX, clientY: event.clientY })
               }
             }}
             onPointerMove={(event) => {
@@ -642,7 +672,8 @@ export default function ReviewCanvas({
                 const { x, y } = pointOf(event)
                 setGesture({ ...gesture, ...limitShift([draft.region], x - gesture.x0, y - gesture.y0) })
               } else if (gesture.type === 'pan') {
-                setPan({ pageId: page.id, x: gesture.panX + event.clientX - gesture.clientX, y: gesture.panY + event.clientY - gesture.clientY })
+                movePan(event.clientX - gesture.clientX, event.clientY - gesture.clientY, zoom)
+                setGesture({ type: 'pan', clientX: event.clientX, clientY: event.clientY })
               } else if (gesture.type === 'note') {
                 // 메모는 사진 옆 여백까지 옮길 수 있다. 화면에 보이는(확대된) 사진 크기로 나눠 0~1 좌표로 바꾼다.
                 const rect = photoRef.current!.getBoundingClientRect()
@@ -735,7 +766,7 @@ export default function ReviewCanvas({
                       onClick={(event) => {
                         if (event.detail === 0) onSelect(correction.id)
                       }}
-                      className={`absolute ${tone} ${dim(selected)} ${markInteraction} ${correction.edit?.operation === 'INSERT' ? 'pointer-events-none' : ''}`}
+                      className={`absolute ${tone} ${dim(selected)} ${markInteraction} ${!readOnly && correction.edit?.operation === 'INSERT' ? 'pointer-events-none' : ''}`}
                       style={regionStyle(region)}
                     >
                       {/* 삽입 ∨ 높이는 이 첨삭 메모 글자 크기(박스 높이에서 추측)의 절반이다. */}
@@ -744,7 +775,7 @@ export default function ReviewCanvas({
                         thick={selected}
                         dashed={correction.locationUncertain}
                         caretHeight={aiNoteFont(region) / 2}
-                        handle={!drawing}
+                        handle={!drawing && !readOnly}
                       />
                     </button>
                   ))
@@ -808,10 +839,12 @@ export default function ReviewCanvas({
                   key={note.key}
                   type="button"
                   title={note.text}
-                  tabIndex={-1}
+                  tabIndex={readOnly ? 0 : -1}
+                  onClick={(event) => { if (readOnly && event.detail === 0) note.select() }}
                   onPointerDown={(event) => {
                     event.stopPropagation()
                     if (drawing || event.button !== 0) return
+                    if (readOnly) { note.select(); return }
                     photoRef.current!.setPointerCapture(event.pointerId)
                     setGesture({ type: 'note', key: note.key, clientX: event.clientX, clientY: event.clientY, x0: note.x, y0: note.y, x: note.x, y: note.y, moved: false })
                   }}
@@ -819,7 +852,7 @@ export default function ReviewCanvas({
                   className={`absolute flex items-center rounded-[4px] bg-[var(--opacity-white-a30)] px-ds-4 font-medium ${note.tone} ${
                     note.selected ? 'font-semibold' : ''
                   } ${note.uncertain && note.x < 0 ? 'justify-end text-right' : ''} ${dim(note.selected)} ${
-                    drawing ? 'pointer-events-none' : 'cursor-move touch-none'
+                    drawing ? 'pointer-events-none' : readOnly ? 'cursor-pointer' : 'cursor-move touch-none'
                   }`}
                   style={{
                     left: `${note.x * 100}%`,

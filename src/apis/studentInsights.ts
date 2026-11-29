@@ -42,7 +42,7 @@ function toStudentInsights(value: unknown, studentId: string): StudentInsights {
     studentId,
     status: enumeration(data.status, ['EMPTY', 'INSUFFICIENT_DATA', 'NOT_GENERATED', 'NO_FEEDBACK', 'READY']),
     isStale: boolean(data.isStale), reused: boolean(data.reused),
-    candidateResultCount: count(data.candidateResultCount), usedResultCount: count(data.usedResultCount), minimumResultCount: count(data.minimumResultCount),
+    candidateResultCount: count(data.candidateResultCount), usedResultCount: data.usedResultCount === null ? null : count(data.usedResultCount), minimumResultCount: count(data.minimumResultCount),
     analysisFrom: text(data.analysisFrom), analysisTo: text(data.analysisTo), generatedAt: text(data.generatedAt),
     insights: array(data.insights, value => {
       const item = record(value)

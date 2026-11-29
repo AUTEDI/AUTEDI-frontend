@@ -27,7 +27,7 @@ export type StudentInsights = {
   isStale: boolean
   reused: boolean
   candidateResultCount: number
-  usedResultCount: number
+  usedResultCount: number | null
   minimumResultCount: number
   analysisFrom: string
   analysisTo: string

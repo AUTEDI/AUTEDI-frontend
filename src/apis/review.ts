@@ -57,6 +57,8 @@ export type TeacherComment = {
 export type SaveStatus = 'UNSAVED' | 'TEMP_SAVED' | 'COMPLETED'
 
 export type Review = {
+  /** 학습지 제목(업로드 때 지정) */
+  title: string
   fileName: string
   /** 학습지 ETag. 임시 저장·첨삭 완료·이어쓰기의 If-Match에 쓴다. */
   worksheetEtag: string | null
@@ -142,6 +144,7 @@ function toReview(result: Record<string, unknown>): Review {
     .filter((item): item is TeacherComment => item !== null)
   const saveStatus = worksheet.saveStatus === 'TEMP_SAVED' || worksheet.saveStatus === 'COMPLETED' ? worksheet.saveStatus : 'UNSAVED'
   return {
+    title: text(worksheet.title),
     fileName: text(record(worksheet.file).name),
     worksheetEtag: typeof worksheet.etag === 'string' ? worksheet.etag : null,
     saveStatus,
@@ -162,13 +165,20 @@ export async function getReview(worksheetId: number): Promise<Review> {
   return toReview(result)
 }
 
-/** 학생 첨삭 결과물은 현재 작업본 대신 마지막 저장본을 읽는다. */
-export async function getSavedReview(worksheetId: number, signal?: AbortSignal): Promise<Review> {
+/** 마지막 저장본을 읽고, 학생 상세에서 요청하면 저장본의 학생 연결도 확인한다. */
+export async function getSavedReview(worksheetId: number, signal?: AbortSignal, expectedStudentId?: string): Promise<Review> {
   const result = record(await request(
     { method: 'get', url: `/api/v1/worksheets/${worksheetId}/saved-result`, headers: authHeader(), signal },
     '저장된 첨삭 결과물을 불러오지 못했어요.',
   ))
-  return toReview(record(result.review))
+  const review = record(result.review)
+  if (expectedStudentId !== undefined) {
+    const studentId = record(record(review.worksheet).student).studentId
+    if (!Number.isSafeInteger(studentId) || String(studentId) !== expectedStudentId) {
+      throw new ApiError('이 학생의 첨삭 결과물이 아니에요.', { status: 404 })
+    }
+  }
+  return toReview(review)
 }
 
 /** 지금 학습지의 ETag. 첨삭을 고치면 학습지 ETag도 바뀔 수 있어 완료 직전에 새로 받는다. */

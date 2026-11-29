@@ -101,6 +101,13 @@ export default function CorrectionUploadPage() {
   // 확인을 눌렀을 때 제목·학생이 비어 있었으면 그 칸에 필수 안내를 띄운다.
   const [showRequired, setShowRequired] = useState(false)
   const [tipDismissed, setTipDismissed] = useState(loadTipDismissed)
+  // 라우트의 학생(학생 상세에서 시작)이 바뀔 때만 선택을 갱신하고, 그 외에는 직접 고른 학생을 유지한다.
+  const routeStudentId = selectedStudent?.id ?? ''
+  const [previousRouteStudentId, setPreviousRouteStudentId] = useState(routeStudentId)
+  if (previousRouteStudentId !== routeStudentId) {
+    setPreviousRouteStudentId(routeStudentId)
+    setStudent(selectedStudent ? { ...selectedStudent, grade: '', className: '' } : null)
+  }
   const [levels, setLevels] = useState(loadLevels)
   const [qrOpen, setQrOpen] = useState(false)
   const [pages, setPages] = useState<UploadPage[]>([])
@@ -319,6 +326,8 @@ export default function CorrectionUploadPage() {
                     학생 선택&nbsp;<span className="text-icon-accent-red">*</span>
                   </span>
                   <StudentSearchField
+                    // 라우트 학생이 바뀌면 입력칸 글자도 새 학생 이름으로 다시 채운다.
+                    key={routeStudentId}
                     label="학생 선택"
                     value={student}
                     onValueChange={setStudent}
