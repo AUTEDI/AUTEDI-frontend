@@ -43,8 +43,7 @@ export default function StudentsPage() {
       <header className="flex items-center gap-ds-12">
         <h1 className="text-h1 text-text-neutral-default">학생 관리</h1>
         <div className="min-w-[72px]">
-          {list ? <p className="text-body1-medium text-text-neutral-muted">총 {list.total}명</p>
-            : isLoading ? <span aria-hidden="true" className="block h-[26px] w-[72px] rounded-ds-small bg-background-neutral-weak" /> : null}
+          {list && <p className="text-body1-medium text-text-neutral-muted">총 {list.total}명</p>}
         </div>
       </header>
       <StudentFilterBar
@@ -64,15 +63,7 @@ export default function StudentsPage() {
       {notice && <p role="status" className="text-label2-medium text-text-brand-strong">{notice}</p>}
       <section aria-label="학생 조회 결과" aria-busy={isLoading || isRefreshing || isLoadingMore}>
         {isLoading ? (
-          <>
-            <p role="status" className="sr-only">학생 목록을 불러오는 중이에요.</p>
-            <ul aria-hidden="true" className="grid grid-cols-3 gap-x-ds-16 gap-y-ds-24 max-lg:grid-cols-2 max-sm:grid-cols-1">
-              {Array.from({ length: 6 }, (_, index) => <li key={index} className="flex h-[94px] items-center gap-ds-20 rounded-ds-large border border-border-neutral-weak bg-background-neutral-weak p-ds-20">
-                <span className="size-ds-48 shrink-0 rounded-ds-full bg-background-neutral-subtle" />
-                <span className="flex flex-1 flex-col gap-ds-8"><span className="h-ds-20 w-2/3 rounded-ds-small bg-background-neutral-subtle" /><span className="h-ds-16 w-1/2 rounded-ds-small bg-background-neutral-subtle" /></span>
-              </li>)}
-            </ul>
-          </>
+          <p role="status" className="py-ds-48 text-center text-body2-regular text-text-neutral-subtle">학생 목록을 불러오는 중이에요.</p>
         ) : error && !list ? (
           <div className="flex flex-col items-center gap-ds-16 py-ds-48">
             <p role="alert" className="text-body2-regular text-text-accent-red">{error}</p>

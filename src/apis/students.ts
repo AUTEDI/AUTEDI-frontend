@@ -47,6 +47,14 @@ export async function updateStudent(studentId: string, data: StudentUpdateReques
   ))
 }
 
+export async function deleteStudent(studentId: string, signal?: AbortSignal): Promise<void> {
+  await request(
+    { method: 'delete', url: `/api/v1/students/${studentId}`, headers: authHeader(), signal },
+    '학생을 삭제하지 못했어요. 다시 시도해 주세요.',
+    { allowEmptyResponse: true },
+  )
+}
+
 export async function getStudents(params: StudentSearchParams, signal?: AbortSignal): Promise<StudentList> {
   const result = record(await request(
     { method: 'get', url: '/api/v1/students', params, headers: authHeader(), signal },

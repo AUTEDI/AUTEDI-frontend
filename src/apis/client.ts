@@ -51,7 +51,7 @@ export class ApiError extends Error {
 }
 
 /** 공통 응답 봉투를 풀어 result를 돌려준다. 실패하면 ApiError를 던진다. result 모양 검사는 호출하는 쪽에서 한다. */
-export async function request(config: AxiosRequestConfig, fallbackMessage: string): Promise<unknown> {
+export async function request(config: AxiosRequestConfig, fallbackMessage: string, options: { allowEmptyResponse?: boolean } = {}): Promise<unknown> {
   let response
   try {
     response = await apiClient.request(config)
@@ -76,6 +76,8 @@ export async function request(config: AxiosRequestConfig, fallbackMessage: strin
 
   if (response.status === 204) return null
   const data: unknown = response.data
+  // 삭제처럼 응답 본문이 없는 API에만 명시적으로 허용한다. 실패 봉투는 그대로 검사한다.
+  if (options.allowEmptyResponse && (data == null || data === '')) return null
   if ((data as { isSuccess?: unknown } | null)?.isSuccess !== true) {
     throw new ApiError(serverMessage(data) ?? fallbackMessage, { status: response.status, code: serverCode(data), details: (data as { error?: unknown } | null)?.error })
   }

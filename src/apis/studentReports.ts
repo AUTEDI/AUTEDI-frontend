@@ -35,7 +35,7 @@ function page<T>(value: unknown, parse: (item: unknown) => T): StudentPage<T> {
 }
 function memo(value: unknown): StudentMemo {
   const data = record(value)
-  return { id: identifier(data.memoId), content: text(data.content), authorName: text(data.authorName), createdAt: text(data.createdAt) }
+  return { id: identifier(data.memoId), content: text(data.content), authorName: text(data.authorName), createdAt: text(data.createdAt), canDelete: data.canDelete === true }
 }
 
 export async function getStudentMemos(studentId: string, pageNumber: number, signal?: AbortSignal): Promise<StudentPage<StudentMemo>> {
@@ -43,6 +43,13 @@ export async function getStudentMemos(studentId: string, pageNumber: number, sig
 }
 export async function createStudentMemo(studentId: string, content: string): Promise<StudentMemo> {
   return memo(await request({ method: 'post', url: `/api/v1/students/${studentId}/memos`, data: { content: content.trim() }, headers: authHeader() }, '지도 메모를 저장하지 못했어요.'))
+}
+export async function deleteStudentMemo(studentId: string, memoId: string, signal?: AbortSignal): Promise<void> {
+  await request(
+    { method: 'delete', url: `/api/v1/students/${studentId}/memos/${memoId}`, headers: authHeader(), signal },
+    '지도 메모를 삭제하지 못했어요. 다시 시도해 주세요.',
+    { allowEmptyResponse: true },
+  )
 }
 export async function getStudentWorksheets(studentId: string, params: StudentWorksheetSearch, signal?: AbortSignal): Promise<StudentPage<StudentWorksheet>> {
   return page(await request({ method: 'get', url: `/api/v1/students/${studentId}/worksheets`, params, headers: authHeader(), signal }, '첨삭 결과물을 불러오지 못했어요.'), value => {

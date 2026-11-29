@@ -39,7 +39,7 @@ export type StudentList = {
 export type DuplicateStudentCandidate = Pick<Student, 'id' | 'name' | 'grade' | 'className'>
 
 export type StudentUpdateRequest = Pick<StudentDraft, 'grade' | 'className' | 'studentPhone' | 'guardianPhone'>
-export type StudentMemo = { id: string; content: string; authorName: string; createdAt: string }
+export type StudentMemo = { id: string; content: string; authorName: string; createdAt: string; canDelete: boolean }
 export type StudentPage<T> = { items: T[]; total: number; page: number; size: number; totalPages: number; hasNext: boolean }
 export type StudentWorksheet = {
   id: string; title: string; saveStatus: 'UNSAVED' | 'TEMP_SAVED' | 'COMPLETED'
