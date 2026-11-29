@@ -9,6 +9,7 @@ import {
   getReview,
   moveCorrection,
   restoreCorrection,
+  resumeWorksheet,
   saveDraft,
   setCorrectionApplied,
   type Correction,
@@ -33,6 +34,7 @@ import { buildPdf, downloadPdf, preloadPdfLibraries } from './exportPdf'
 import { loadPageImage } from './pageImages'
 import { trackEvent } from '../../analytics/client'
 import { createCorrectionFlow, flowIdFromState } from '../../analytics/correctionFlow'
+import type { ReviewLocationState } from '../../components/correction/correctionLink'
 
 const errorMessage = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback)
 const isStale = (error: unknown) => error instanceof ApiError && error.status === 412
@@ -40,6 +42,39 @@ const isCompleted = (error: unknown) => error instanceof ApiError && error.code 
 // 저장 조건(제목·학생 등)이 모자라 임시 저장·완료를 못 할 때. 예전에 학생 없이 만든 학습지가 여기 걸린다.
 const isMissingInfo = (error: unknown) => error instanceof ApiError && error.code === 'WORKSHEET_002'
 const MISSING_INFO_MESSAGE = '학습지에 학생이 지정되지 않아 저장할 수 없어요. 학생을 등록해 지정한 뒤 다시 시도해 주세요.'
+const RESUME_FAILED_MESSAGE = '마지막 임시 저장본을 불러오지 못해 지금 작업 중인 내용을 보여드려요.'
+
+/**
+ * 마지막 임시 저장본으로 되돌려 이어쓴다(저장 이후 편집은 사라진다). 정확한 지금 학습지 ETag가 필요해 검토 화면을 먼저 받는다.
+ * 그 사이 다른 곳에서 바뀌어 412가 나면 한 번만 다시 받아 시도한다.
+ * 되돌리지 못하면 지금 작업본과 실패 여부를 돌려준다.
+ */
+async function requestResumedReview(worksheetId: number): Promise<{ review: Review; resumeFailed: boolean }> {
+  const current = await getReview(worksheetId)
+  if (current.saveStatus !== 'TEMP_SAVED' || !current.worksheetEtag) return { review: current, resumeFailed: current.saveStatus !== 'COMPLETED' }
+  try {
+    return { review: await resumeWorksheet(worksheetId, current.worksheetEtag), resumeFailed: false }
+  } catch (error) {
+    if (!isStale(error)) return { review: current, resumeFailed: true }
+  }
+  const latest = await getReview(worksheetId)
+  if (!latest.worksheetEtag) return { review: latest, resumeFailed: true }
+  try {
+    return { review: await resumeWorksheet(worksheetId, latest.worksheetEtag), resumeFailed: false }
+  } catch {
+    return { review: latest, resumeFailed: true }
+  }
+}
+
+// 진행 중인 이어쓰기 요청. 개발 모드에서 화면이 두 번 마운트돼도 이어쓰기는 한 번만 보낸다(두 번 보내면 ETag가 바뀌어 412가 난다).
+const resumeRequests = new Map<number, ReturnType<typeof requestResumedReview>>()
+function loadResumedReview(worksheetId: number) {
+  const pending = resumeRequests.get(worksheetId)
+  if (pending) return pending
+  const request = requestResumedReview(worksheetId).finally(() => resumeRequests.delete(worksheetId))
+  resumeRequests.set(worksheetId, request)
+  return request
+}
 
 /** AI 첨삭 4단계: 생성된 첨삭을 학습지 위에서 확인하고 고른다. */
 export default function CorrectionReviewPage() {
@@ -47,6 +82,9 @@ export default function CorrectionReviewPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [analytics] = useState(() => createCorrectionFlow(trackEvent, flowIdFromState(location.state)))
+  // 목록에서 임시 저장 학습지를 열었으면 마지막 임시 저장본으로 이어쓴다. 새로고침 때 다시 되돌리지 않도록 처음 한 번만 읽는다.
+  const [openState] = useState(() => location.state as (ReviewLocationState & Record<string, unknown>) | null)
+  const resumeOnOpen = openState?.resume === true
   // 업로드 때 고른 제목·학생(이 브라우저에 저장됨). 제목이 없으면 파일 이름을 쓴다.
   const [meta] = useState(() => loadWorksheetMeta(worksheetId))
   const [completeOpen, setCompleteOpen] = useState(false)
@@ -93,10 +131,20 @@ export default function CorrectionReviewPage() {
   useEffect(() => {
     if (!validId) return
     let active = true
-    getReview(worksheetId)
-      .then((loaded) => {
+    const load = resumeOnOpen ? loadResumedReview(worksheetId) : getReview(worksheetId).then((review) => ({ review, resumeFailed: false }))
+    load
+      .then(({ review: loaded, resumeFailed }) => {
         if (!active) return
         analytics.view('review')
+        if (resumeOnOpen) {
+          // 되돌린 뒤라 삭제 목록도 바뀌었을 수 있다.
+          getDeletedCorrections(worksheetId)
+            .then((items) => active && setDeleted(items))
+            .catch((error: unknown) => active && setDeletedError(errorMessage(error, '삭제된 첨삭을 불러오지 못했어요.')))
+          // 새로고침하면 지금 편집을 되돌리지 않고 그대로 연다.
+          navigate('.', { replace: true, state: { ...openState, resume: false } })
+          if (resumeFailed) setActionError(RESUME_FAILED_MESSAGE)
+        }
         setReview(loaded)
         setPageId(loaded.pages[0].id)
         // 페이지 사진은 각각 받아 오는 대로 보여준다. 하나를 못 받아도 첨삭 목록은 볼 수 있다.
@@ -119,7 +167,7 @@ export default function CorrectionReviewPage() {
     return () => {
       active = false
     }
-  }, [worksheetId, validId, analytics])
+  }, [worksheetId, validId, analytics, resumeOnOpen, openState, navigate])
 
   // 삭제 목록을 새로 받는다. 복원에 쓸 ETag가 삭제할 때 바뀌므로 지운 뒤에도 다시 받는다.
   const loadDeleted = () =>
