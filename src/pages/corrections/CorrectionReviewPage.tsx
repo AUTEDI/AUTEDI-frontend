@@ -122,23 +122,29 @@ export default function CorrectionReviewPage() {
   }, [worksheetId, validId, analytics])
 
   // 삭제 목록을 새로 받는다. 복원에 쓸 ETag가 삭제할 때 바뀌므로 지운 뒤에도 다시 받는다.
-  const loadDeleted = () =>
-    getDeletedCorrections(worksheetId)
+  // 삭제 목록 요청 번호. 늦게 온 응답이 그 뒤의 복원·삭제 결과를 덮어쓰지 않게 가장 최근 요청의 응답만 쓴다.
+  const deletedRequestRef = useRef(0)
+  const loadDeleted = () => {
+    const requestId = ++deletedRequestRef.current
+    return getDeletedCorrections(worksheetId)
       .then((items) => {
+        if (requestId !== deletedRequestRef.current) return
         setDeleted(items)
         setDeletedError('')
       })
-      .catch((error: unknown) => setDeletedError(errorMessage(error, '삭제된 첨삭을 불러오지 못했어요.')))
+      .catch((error: unknown) => {
+        if (requestId === deletedRequestRef.current) setDeletedError(errorMessage(error, '삭제된 첨삭을 불러오지 못했어요.'))
+      })
+  }
 
   useEffect(() => {
     if (!validId) return
-    let active = true
-    getDeletedCorrections(worksheetId)
-      .then((items) => active && setDeleted(items))
-      .catch((error: unknown) => active && setDeletedError(errorMessage(error, '삭제된 첨삭을 불러오지 못했어요.')))
+    void loadDeleted()
+    // 화면을 떠나면 진행 중인 응답을 버린다.
     return () => {
-      active = false
+      deletedRequestRef.current += 1
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 학습지가 바뀔 때만 다시 받는다.
   }, [worksheetId, validId])
 
   useEffect(() => {
@@ -247,6 +253,8 @@ export default function CorrectionReviewPage() {
       correction,
       async () => {
         const restored = await restoreCorrection(worksheetId, correction)
+        // 복원 전에 보낸 삭제 목록 요청이 늦게 와서 복원한 항목을 되살리지 않게 그 응답을 버린다.
+        deletedRequestRef.current += 1
         setDeleted((prev) => prev && prev.filter((item) => item.id !== correction.id))
         setReview(
           (prev) => prev && { ...prev, corrections: [...prev.corrections.filter((item) => item.id !== restored.id), restored].sort((a, b) => a.id - b.id) },
