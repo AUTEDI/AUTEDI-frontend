@@ -247,6 +247,8 @@ type Gesture =
 export type NotePosition = { x: number; y: number }
 
 export type ReviewCanvasProps = {
+  /** 저장본에서는 표시 선택·페이지 전환·확대만 허용한다. */
+  readOnly?: boolean
   title: string
   /** 학생 이름. 없으면 학생 칸을 그리지 않는다. */
   student: string
@@ -281,6 +283,7 @@ export type ReviewCanvasProps = {
 
 /** 첨삭 검토 왼쪽: 페이지 목록과 첨삭 표시가 올라간 학습지 사진 */
 export default function ReviewCanvas({
+  readOnly = false,
   title,
   student,
   pages,
@@ -323,7 +326,7 @@ export default function ReviewCanvas({
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null)
   // 확대했을 때 사진을 옮긴 거리(px). 다른 페이지거나 100% 이하면 쓰지 않는다.
   const [pan, setPan] = useState({ pageId, x: 0, y: 0 })
-  const drawing = tool !== null
+  const drawing = !readOnly && tool !== null
   const index = Math.max(0, pages.findIndex((page) => page.id === pageId))
   const page = pages[index]
   const ratio = page.width / page.height
@@ -364,6 +367,12 @@ export default function ReviewCanvas({
   const startMove = (event: PointerEvent, key: string) => {
     if (event.button !== 0) return
     event.stopPropagation()
+    if (readOnly) {
+      const id = Number(key.slice(key.indexOf('-') + 1))
+      if (key.startsWith('ai-')) onSelect(id)
+      else onSelectComment(id)
+      return
+    }
     // 이어지는 움직임은 사진 틀이 모두 받아 처리한다.
     photoRef.current!.setPointerCapture(event.pointerId)
     const { x, y } = pointOf(event)
@@ -386,7 +395,7 @@ export default function ReviewCanvas({
             width: Math.abs(gesture.x1 - gesture.x0),
             height: Math.abs(gesture.y1 - gesture.y0),
           }
-  const preview = drawRect ? { region: drawRect, tool: tool ?? 'UNDERLINE' } : draft?.region.pageId === page.id ? draft : null
+  const preview = readOnly ? null : drawRect ? { region: drawRect, tool: tool ?? 'UNDERLINE' } : draft?.region.pageId === page.id ? draft : null
 
   // 메모: AI 첨삭은 고칠 말(삭제는 메모 없음), 수기 첨삭은 코멘트.
   // 기본 자리는 위치가 확실하면 표시 바로 위, 서버가 위치를 확신하지 못하면 사진 옆 여백이다.
@@ -522,7 +531,7 @@ export default function ReviewCanvas({
   const cursor = drawing ? 'cursor-crosshair' : gesture?.type === 'pan' ? 'cursor-grabbing' : zoom > 1 ? 'cursor-grab' : ''
 
   // 손 모드에서만 표시를 누르고 끌어 옮길 수 있다. 도구를 켜면 영역 고르기를 막지 않게 비켜 둔다.
-  const markInteraction = drawing ? 'pointer-events-none' : 'cursor-move touch-none'
+  const markInteraction = drawing ? 'pointer-events-none' : readOnly ? 'cursor-pointer' : 'cursor-move touch-none'
 
   return (
     <div className="flex min-w-px flex-1 flex-col gap-ds-16 rounded-ds-large bg-background-neutral-weak px-ds-24 py-ds-20 font-sans">
@@ -541,7 +550,7 @@ export default function ReviewCanvas({
         </div>
         <div className="flex shrink-0 items-center gap-ds-8">
           <ZoomControl zoom={zoom} onZoomChange={setZoom} />
-          <EditorToolbar tool={tool} kind={kind} onChange={onToolChange} />
+          {!readOnly && <EditorToolbar tool={tool} kind={kind} onChange={onToolChange} />}
         </div>
       </div>
 
@@ -690,7 +699,7 @@ export default function ReviewCanvas({
                       onClick={(event) => {
                         if (event.detail === 0) onSelect(correction.id)
                       }}
-                      className={`absolute ${tone} ${dim(selected)} ${markInteraction} ${correction.edit?.operation === 'INSERT' ? 'pointer-events-none' : ''}`}
+                      className={`absolute ${tone} ${dim(selected)} ${markInteraction} ${!readOnly && correction.edit?.operation === 'INSERT' ? 'pointer-events-none' : ''}`}
                       style={regionStyle(region)}
                     >
                       {/* 삽입 ∨ 높이는 이 첨삭 메모 글자 크기(박스 높이에서 추측)의 절반이다. */}
@@ -699,7 +708,7 @@ export default function ReviewCanvas({
                         thick={selected}
                         dashed={correction.locationUncertain}
                         caretHeight={aiNoteFont(region) / 2}
-                        handle={!drawing}
+                        handle={!drawing && !readOnly}
                       />
                     </button>
                   ))
@@ -763,10 +772,12 @@ export default function ReviewCanvas({
                   key={note.key}
                   type="button"
                   title={note.text}
-                  tabIndex={-1}
+                  tabIndex={readOnly ? 0 : -1}
+                  onClick={(event) => { if (readOnly && event.detail === 0) note.select() }}
                   onPointerDown={(event) => {
                     event.stopPropagation()
                     if (drawing || event.button !== 0) return
+                    if (readOnly) { note.select(); return }
                     photoRef.current!.setPointerCapture(event.pointerId)
                     setGesture({ type: 'note', key: note.key, clientX: event.clientX, clientY: event.clientY, x0: note.x, y0: note.y, x: note.x, y: note.y, moved: false })
                   }}
@@ -774,7 +785,7 @@ export default function ReviewCanvas({
                   className={`absolute flex items-center rounded-[4px] bg-[var(--opacity-white-a30)] px-ds-4 font-medium ${note.tone} ${
                     note.selected ? 'font-semibold' : ''
                   } ${note.uncertain && note.x < 0 ? 'justify-end text-right' : ''} ${dim(note.selected)} ${
-                    drawing ? 'pointer-events-none' : 'cursor-move touch-none'
+                    drawing ? 'pointer-events-none' : readOnly ? 'cursor-pointer' : 'cursor-move touch-none'
                   }`}
                   style={{
                     left: `${note.x * 100}%`,

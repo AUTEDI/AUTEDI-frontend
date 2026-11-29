@@ -21,7 +21,7 @@ export default function StudentWorksheetsPage() {
   const load = useCallback((signal: AbortSignal) => getStudentWorksheets(student.id, { ...(keyword ? { keyword } : {}), ...dateRange(period), page, size: 20 }, signal), [student.id, keyword, period, page])
   const { data, error, isLoading, isRefreshing, reload } = useStudentRequest(student.id, JSON.stringify([keyword, period, page]), load)
   return <WorksheetHistory caption={`${student.name} 학생의 첨삭 결과물`} personLabel="담당 선생님"
-    items={(data?.items ?? []).map(item => ({ ...item, personName: item.teacherName || '담당자 없음', to: item.canView ? `/students/${student.id}/worksheets/${item.id}` : undefined }))}
+    items={(data?.items ?? []).map(item => ({ ...item, personName: item.teacherName || '담당자 없음', to: item.canResume ? `/corrections/review/${item.id}` : item.canView ? `/students/${student.id}/worksheets/${item.id}` : undefined }))}
     input={input} onInputChange={value => { setInput(value); if (!value) { setKeyword(''); setPage(0) } }} onSearch={() => { setKeyword(input.trim()); setPage(0) }}
     isLoading={isLoading} isRefreshing={isRefreshing} error={error} onReload={reload} page={data} onPageChange={setPage}
     emptyMessage={keyword || period ? '검색 조건에 맞는 첨삭 결과물이 없어요.' : '저장된 첨삭 결과물이 없어요.'}

@@ -24,7 +24,7 @@ export default function TeacherWorksheets() {
   return <div className="flex min-w-0 flex-col gap-ds-24">
     <div className="flex items-center gap-ds-10"><h2 className="text-h2 text-text-neutral-default">첨삭 이력</h2>{data && <p className="text-label2-medium text-text-neutral-muted">총 {data.total}건</p>}</div>
     <WorksheetHistory caption={`${teacher.name} 선생님의 첨삭 이력`} personLabel="학생" iconSrc={worksheetIcon} equalColumns
-      items={(data?.items ?? []).map(item => ({ ...item, savedAt: item.firstSavedAt, personName: item.studentName || '학생 미지정', personTo: item.studentId && !item.studentDeleted ? `/students/${item.studentId}` : undefined, to: item.saveStatus !== 'UNSAVED' ? `/teachers/${teacher.id}/worksheets/${item.id}` : undefined }))}
+      items={(data?.items ?? []).map(item => ({ ...item, savedAt: item.firstSavedAt, personName: item.studentName || '학생 미지정', personTo: item.studentId && !item.studentDeleted ? `/students/${item.studentId}` : undefined, to: item.saveStatus !== 'UNSAVED' ? `/corrections/review/${item.id}` : undefined }))}
       input={input} onInputChange={value => { setInput(value); if (!value) { setKeyword(''); setPage(0) } }} onSearch={() => { setKeyword(input.trim()); setPage(0) }}
       isLoading={isLoading} isRefreshing={isRefreshing} error={error} onReload={reload} page={data} onPageChange={setPage}
       emptyMessage={keyword || month ? '검색 조건에 맞는 첨삭 이력이 없어요.' : '아직 저장된 첨삭 이력이 없어요.'}
