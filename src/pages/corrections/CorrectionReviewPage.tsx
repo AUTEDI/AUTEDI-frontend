@@ -37,7 +37,7 @@ import { createCorrectionFlow, flowIdFromState } from '../../analytics/correctio
 const errorMessage = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback)
 const isStale = (error: unknown) => error instanceof ApiError && error.status === 412
 const isCompleted = (error: unknown) => error instanceof ApiError && error.code === 'WORKSHEET_003'
-// 저장 조건(제목·학생 등)이 모자라 임시 저장·완료를 못 할 때. 학생 없이 넘어가는 우회(STUDENT_REQUIRED=false)로 만든 학습지가 여기 걸린다.
+// 저장 조건(제목·학생 등)이 모자라 임시 저장·완료를 못 할 때. 예전에 학생 없이 만든 학습지가 여기 걸린다.
 const isMissingInfo = (error: unknown) => error instanceof ApiError && error.code === 'WORKSHEET_002'
 const MISSING_INFO_MESSAGE = '학습지에 학생이 지정되지 않아 저장할 수 없어요. 학생을 등록해 지정한 뒤 다시 시도해 주세요.'
 

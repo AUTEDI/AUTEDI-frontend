@@ -37,9 +37,6 @@ const LEVELS_KEY = 'autedi.correctionLevels'
 // 첨삭 강도 안내를 닫았는지. 한 번 닫으면 이 브라우저에서는 다시 보여주지 않는다.
 const LEVEL_TIP_KEY = 'autedi.levelTipDismissed'
 const REQUIRED_MESSAGE = '필수 입력란입니다.'
-// shortcut: 개발 서버에 등록된 학생이 없어 학생 없이도 넘어갈 수 있게 해 둔다. 학생이 등록되면 true로 되돌린다.
-// false인 동안은 학생을 안 고르면 서버에 제목·학생 저장(PATCH, 둘 다 필수)을 건너뛰고 이 브라우저에만 제목을 남긴다.
-const STUDENT_REQUIRED = false
 
 function loadTipDismissed() {
   try {
@@ -186,7 +183,7 @@ export default function CorrectionUploadPage() {
   }
   // 확인: 바로 AI 첨삭 중 화면으로 넘어가고, 미리 올리던 학습지를 기다린 뒤 설정을 저장하고 생성을 요청한다.
   const confirm = async () => {
-    if (!title.trim() || (STUDENT_REQUIRED && !student)) {
+    if (!title.trim() || !student) {
       setShowRequired(true)
       return
     }
@@ -209,12 +206,10 @@ export default function CorrectionUploadPage() {
       rememberUploadedFiles(worksheetId, upload.pages.map((page) => page.file))
       if (controller.signal.aborted) return
       preparationStage = 'metadata'
-      if (chosenStudent) {
-        await setWorksheetStudent(worksheetId, Number(chosenStudent.id), (title.trim() || upload.pages[0]?.name || '새 첨삭').slice(0, 255), controller.signal)
-        if (controller.signal.aborted) return
-      }
+      await setWorksheetStudent(worksheetId, Number(chosenStudent.id), title.trim().slice(0, 255), controller.signal)
+      if (controller.signal.aborted) return
       // 검토 화면이 바로 쓰도록 이 브라우저에도 남긴다.
-      saveWorksheetMeta(worksheetId, { title: title.trim(), studentName: chosenStudent?.name ?? '' })
+      saveWorksheetMeta(worksheetId, { title: title.trim(), studentName: chosenStudent.name })
       preparationStage = 'settings'
       await saveWorksheetSettings(
         worksheetId,
@@ -316,13 +311,13 @@ export default function CorrectionUploadPage() {
                 </div>
                 <div className="flex items-start gap-ds-8">
                   <span aria-hidden="true" className="flex h-ds-40 w-[100px] shrink-0 items-center text-label2-semibold text-text-neutral-muted">
-                    학생 선택{STUDENT_REQUIRED && <>&nbsp;<span className="text-icon-accent-red">*</span></>}
+                    학생 선택&nbsp;<span className="text-icon-accent-red">*</span>
                   </span>
                   <StudentSearchField
                     label="학생 선택"
                     value={student}
                     onValueChange={setStudent}
-                    error={STUDENT_REQUIRED && showRequired && !student ? REQUIRED_MESSAGE : undefined}
+                    error={showRequired && !student ? REQUIRED_MESSAGE : undefined}
                   />
                 </div>
               </div>
