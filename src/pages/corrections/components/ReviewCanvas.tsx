@@ -547,7 +547,9 @@ export default function ReviewCanvas({
   const sideWidth = GUTTER - 12
   // 기본은 모두 진한 색이다. 무언가를 고르면 고른 것만 진하게 두고 나머지는 흐리게 한다.
   const hasSelection = selectedId !== null || selectedCommentId !== null
-  const dim = (selected: boolean) => (hasSelection && !selected ? 'opacity-40' : '')
+  // 수기 첨삭을 긋고 있거나 그어 두고 아직 저장하지 않았으면, 지금 쓰는 것에 집중하도록 다른 표시·메모를 모두 흐리게 한다.
+  const drafting = drawRect !== null || draft !== null
+  const dim = (selected: boolean) => (drafting || (hasSelection && !selected) ? 'opacity-40' : '')
   const gutter = items.some((item) => item.uncertain) ? GUTTER : 0
   // 양옆 메모 여백을 뺀 영역 안에 사진 비율을 지키며 가장 크게 들어가는 상자
   const photoStyle: CSSProperties = {
