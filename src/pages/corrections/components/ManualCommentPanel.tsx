@@ -133,6 +133,13 @@ export default function ManualCommentPanel({
                     maxLength={MAX_LENGTH}
                     placeholder="수정할 내용을 입력하세요."
                     onChange={(event) => setContent(event.target.value)}
+                    // 엔터로 저장한다(저장 버튼과 같은 조건). 줄바꿈은 Shift+Enter, 한글 조합 중 엔터는 글자 확정이라 무시한다.
+                    onKeyDown={(event) => {
+                      if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+                      event.preventDefault()
+                      // requestSubmit은 비활성 저장 버튼을 거치지 않으므로 같은 조건을 여기서도 본다.
+                      if (!busy && hasRegion && content.trim()) event.currentTarget.form?.requestSubmit()
+                    }}
                     className="min-h-px flex-1 resize-none bg-transparent text-body2-regular text-text-neutral-default outline-none placeholder:text-text-neutral-subtle"
                   />
                   <p className="text-right text-caption text-text-neutral-muted">
