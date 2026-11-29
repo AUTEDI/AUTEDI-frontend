@@ -25,25 +25,26 @@ export default function StudentSearchField({ label, value, onValueChange, error 
   const errorId = `${id}-error`
   const [query, setQuery] = useState(value?.name ?? '')
   const [open, setOpen] = useState(false)
-  const [results, setResults] = useState<StudentOption[]>([])
-  const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle')
+  // 검색 결과는 그 결과를 받은 검색어와 함께 둔다. 검색어가 바뀌면 새 결과가 올 때까지 이전 결과를 보여주거나 고르지 않는다.
+  const [found, setFound] = useState<{ keyword: string; items: StudentOption[]; failed: boolean }>({ keyword: '', items: [], failed: false })
   const [active, setActive] = useState(0)
   const keyword = query.trim()
+  const current = found.keyword === keyword
+  const results = current ? found.items : []
+  const status: 'loading' | 'error' | 'idle' = !current ? 'loading' : found.failed ? 'error' : 'idle'
 
   // 입력이 잠시 멈추면 검색한다. 이미 고른 학생 이름 그대로면 다시 찾지 않는다.
   useEffect(() => {
     if (!open || !keyword || keyword === value?.name) return
     const controller = new AbortController()
     const timer = setTimeout(() => {
-      setStatus('loading')
       getStudents({ keyword, page: 0, size: 20 }, controller.signal)
         .then(({ items }) => {
-          setResults(items)
+          setFound({ keyword, items, failed: false })
           setActive(0)
-          setStatus('idle')
         })
         .catch(() => {
-          if (!controller.signal.aborted) setStatus('error')
+          if (!controller.signal.aborted) setFound({ keyword, items: [], failed: true })
         })
     }, SEARCH_DELAY_MS)
     return () => {
