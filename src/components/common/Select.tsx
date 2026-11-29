@@ -81,7 +81,8 @@ export default function Select({
   const activeIndex = availableOptions.findIndex(option => option === activeOption)
   const isOpen = open && !disabled
   const isFilter = variant === 'filter'
-  const displayLabel = isFilter && !currentValue ? placeholder : selectedOption?.label ?? placeholder
+  const showingPlaceholder = !selectedOption || (isFilter && currentValue === '')
+  const displayLabel = showingPlaceholder ? placeholder : selectedOption.label
   const statusMessage = isLoading ? loadingMessage : error || (options.length === 0 ? emptyMessage : undefined)
   const activeId = isOpen && activeOption ? `${listId}-${options.indexOf(activeOption)}` : undefined
 
@@ -188,7 +189,7 @@ export default function Select({
             : 'flex h-ds-40 w-full items-center justify-between gap-ds-10 rounded-ds-medium border border-solid px-ds-12 py-ds-10 text-left font-sans text-label2-semibold',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand-focus',
           disabled ? 'cursor-not-allowed border-border-neutral-disabled bg-background-neutral-disabled text-text-neutral-subtle'
-            : `cursor-pointer bg-background-neutral-default hover:bg-background-neutral-weak ${error ? 'border-border-accent-error' : 'border-border-neutral-default'} ${selectedOption && !isLoading ? (selectedOption.tone ?? 'text-text-neutral-default') : 'text-text-neutral-subtle'}`,
+            : `cursor-pointer bg-background-neutral-default hover:bg-background-neutral-weak ${error ? 'border-border-accent-error' : 'border-border-neutral-default'} ${!showingPlaceholder && !isLoading ? (selectedOption.tone ?? 'text-text-neutral-default') : 'text-text-neutral-subtle'}`,
         ].join(' ')}
         onClick={() => {
           triggerRef.current?.focus()

@@ -123,6 +123,19 @@ export async function getReview(worksheetId: number): Promise<Review> {
       '첨삭 결과를 불러오지 못했어요. 다시 시도해 주세요.',
     ),
   )
+  return toReview(result)
+}
+
+/** 학생 첨삭 결과물은 현재 작업본 대신 마지막 저장본을 읽는다. */
+export async function getSavedReview(worksheetId: number, signal?: AbortSignal): Promise<Review> {
+  const result = record(await request(
+    { method: 'get', url: `/api/v1/worksheets/${worksheetId}/saved-result`, headers: authHeader(), signal },
+    '저장된 첨삭 결과물을 불러오지 못했어요.',
+  ))
+  return toReview(record(result.review))
+}
+
+function toReview(result: Record<string, unknown>): Review {
   const worksheet = record(result.worksheet)
   const pages = (Array.isArray(worksheet.pages) ? worksheet.pages : [])
     .map(record)

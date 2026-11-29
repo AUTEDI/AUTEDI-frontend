@@ -3,6 +3,11 @@ import { apiClient, ApiError, authHeader, request } from './client'
 export type CorrectionArea = 'GRAMMAR_SPELLING' | 'VOCABULARY_EXPRESSION' | 'SENTENCE_STRUCTURE' | 'CONTENT_SUMMARY'
 export type CorrectionLevel = 'STANDARD' | 'ADVANCED'
 
+/** 학생 상세에서 시작한 새 첨삭의 제목과 학생을 서버에 지정한다. */
+export async function setWorksheetStudent(worksheetId: number, studentId: number, title: string, signal?: AbortSignal): Promise<void> {
+  await request({ method: 'patch', url: `/api/v1/worksheets/${worksheetId}`, data: { title: title.trim(), studentId }, headers: authHeader(), signal }, '학습지에 학생을 지정하지 못했어요.')
+}
+
 // 기본 JSON 헤더를 덮어써야 axios가 FormData를 JSON으로 바꾸지 않고 boundary를 붙여 보낸다.
 const multipartHeaders = () => ({ ...authHeader(), 'Content-Type': 'multipart/form-data' })
 // 큰 사진 여러 장이나 휴대폰 회선에서도 올릴 시간을 넉넉히 준다.
