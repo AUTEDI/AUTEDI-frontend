@@ -14,7 +14,8 @@ export default function CorrectionList({
   emptyMessage = '첨삭 이력이 존재하지 않아요',
   variant = 'default',
 }: CorrectionListProps) {
-  const columnClassName = variant === 'home' ? 'w-[225px]' : 'w-[22%]'
+  // Figma 홈 목록의 1024px 중 225px 비율을 넓은 화면에서도 유지한다.
+  const columnClassName = variant === 'home' ? 'w-[calc(100%*225/1024)]' : 'w-[22%]'
 
   return (
     <div className="overflow-x-auto">

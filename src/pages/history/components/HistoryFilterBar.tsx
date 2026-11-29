@@ -47,8 +47,8 @@ export default function HistoryFilterBar({ items, searchInput, onSearchInputChan
         <Select
           variant="filter"
           label="작성일"
-          placeholder="작성일"
-          options={[{ value: '', label: '최신순' }, { value: 'oldest', label: '오래된순' }]}
+          placeholder="최신순"
+          options={[{ value: 'latest', label: '최신순' }, { value: 'oldest', label: '오래된순' }]}
           value={filters.sort}
           onValueChange={value => onFiltersChange({ ...filters, sort: value as HistoryFilterValues['sort'] })}
         />

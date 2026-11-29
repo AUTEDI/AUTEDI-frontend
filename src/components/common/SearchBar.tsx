@@ -9,6 +9,7 @@ export type SearchBarProps = {
   label?: string
   placeholder?: string
   className?: string
+  maxLength?: number
 }
 
 export default function SearchBar({
@@ -18,6 +19,7 @@ export default function SearchBar({
   label = '검색',
   placeholder = '검색어를 입력해주세요.',
   className = '',
+  maxLength,
 }: SearchBarProps) {
   const id = useId()
 
@@ -35,6 +37,7 @@ export default function SearchBar({
       <input
         id={id}
         type="search"
+        maxLength={maxLength}
         value={value}
         placeholder={placeholder}
         onChange={(event) => onValueChange(event.target.value)}

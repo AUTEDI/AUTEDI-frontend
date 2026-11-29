@@ -5,11 +5,11 @@ export type HistoryFilterValues = {
   status: CorrectionStatus | ''
   studentId: string
   teacherId: string
-  sort: '' | 'oldest'
+  sort: 'latest' | 'oldest'
 }
 
 export const DEFAULT_HISTORY_FILTERS: HistoryFilterValues = {
-  query: '', status: '', studentId: '', teacherId: '', sort: '',
+  query: '', status: '', studentId: '', teacherId: '', sort: 'latest',
 }
 
 const normalize = (value: string) => value.normalize('NFKC').trim().toLocaleLowerCase()
