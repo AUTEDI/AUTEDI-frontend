@@ -185,19 +185,25 @@ export default function CorrectionReviewPage() {
   }
 
   // 쓰기 요청이 실패했을 때 보여줄 문구. 다른 곳에서 바뀌었으면(412) 최신으로 다시 받고, 최종 저장된 학습지(409)면 읽기 전용으로 바꾼다.
-  const writeError = (error: unknown, fallback: string) => {
+  const writeError = async (error: unknown, fallback: string) => {
     if (isCompleted(error)) {
       setReview((prev) => prev && { ...prev, saveStatus: 'COMPLETED' })
       return '최종 저장된 첨삭이라 더 이상 고칠 수 없어요.'
     }
-    if (isStale(error)) {
-      getReview(worksheetId)
-        .then((latest) => setReview((prev) => prev && { ...latest, pages: prev.pages }))
-        .catch(() => {})
-      void loadDeleted()
-      return '다른 곳에서 바뀐 내용이 있어 최신 내용으로 다시 불러왔어요. 한 번 더 시도해 주세요.'
-    }
+    if (isStale(error)) return reloadLatest('다른 곳에서 바뀐 내용이 있어 최신 내용으로 다시 불러왔어요. 한 번 더 시도해 주세요.')
     return errorMessage(error, fallback)
+  }
+
+  // 최신 검토 내용을 다시 받아 화면에 반영한다. 다시 받기에 성공했을 때만 successMessage를 돌려주고, 실패하면 새로고침을 안내한다.
+  const reloadLatest = async (successMessage: string) => {
+    void loadDeleted()
+    try {
+      const latest = await getReview(worksheetId)
+      setReview((prev) => prev && { ...latest, pages: prev.pages })
+      return successMessage
+    } catch {
+      return '다른 곳에서 바뀐 내용이 있는데 최신 내용을 불러오지 못했어요. 새로고침한 뒤 다시 시도해 주세요.'
+    }
   }
 
   const replace = (next: Correction) =>
@@ -217,7 +223,7 @@ export default function CorrectionReviewPage() {
     try {
       await action()
     } catch (error) {
-      setActionError(writeError(error, fallback))
+      setActionError(await writeError(error, fallback))
     } finally {
       setBusyId(null)
     }
@@ -279,7 +285,7 @@ export default function CorrectionReviewPage() {
       await action()
       return true
     } catch (error) {
-      setCommentError(writeError(error, fallback))
+      setCommentError(await writeError(error, fallback))
       return false
     } finally {
       setCommentBusy(false)
@@ -327,7 +333,7 @@ export default function CorrectionReviewPage() {
       replace(await moveCorrection(worksheetId, correction, regions))
     } catch (error) {
       replace(correction)
-      setActionError(writeError(error, '첨삭 위치를 저장하지 못했어요.'))
+      setActionError(await writeError(error, '첨삭 위치를 저장하지 못했어요.'))
     }
   }
 
@@ -406,8 +412,8 @@ export default function CorrectionReviewPage() {
     const timer = setTimeout(() => setDraftSaved(false), 3000)
     return () => clearTimeout(timer)
   }, [draftSaved])
-  const saveFailed = (error: unknown, fallback: string) =>
-    setSaveError(isMissingInfo(error) ? MISSING_INFO_MESSAGE : writeError(error, fallback))
+  const saveFailed = async (error: unknown, fallback: string) =>
+    setSaveError(isMissingInfo(error) ? MISSING_INFO_MESSAGE : await writeError(error, fallback))
 
   const saveAsDraft = async () => {
     if (!review) return
@@ -420,7 +426,7 @@ export default function CorrectionReviewPage() {
       analytics.record('Correction Review Draft Saved')
       setDraftSaved(true)
     } catch (error) {
-      saveFailed(error, '임시 저장하지 못했어요.')
+      await saveFailed(error, '임시 저장하지 못했어요.')
     } finally {
       setSaving(null)
     }
@@ -442,7 +448,7 @@ export default function CorrectionReviewPage() {
       setWaitingPdf(false)
       startPdf()
     } catch (error) {
-      saveFailed(error, '첨삭을 완료하지 못했어요.')
+      await saveFailed(error, '첨삭을 완료하지 못했어요.')
     } finally {
       setSaving(null)
     }
