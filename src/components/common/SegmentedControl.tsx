@@ -63,7 +63,7 @@ export default function SegmentedControl<T extends string = string>({
               'font-sans tracking-[var(--letter-spacing-normal)] whitespace-nowrap',
               'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-border-brand-focus',
               isSelected
-                ? 'rounded-ds-small bg-action-primary text-label2-semibold text-text-neutral-inverse'
+                ? 'rounded-ds-small bg-background-neutral-secondary text-label2-semibold text-text-neutral-inverse'
                 : 'rounded-ds-medium bg-background-neutral-default text-label2-medium text-text-neutral-muted',
               isDisabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
             ].join(' ')}

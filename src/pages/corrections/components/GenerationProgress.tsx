@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { subscribeEvents } from '../../../apis/events'
-import { getGeneration, retryGeneration, type Generation, type GenerationStage, type GenerationStatus } from '../../../apis/generations'
+import { getGeneration, retryErrorMessage, retryGeneration, type Generation, type GenerationStage, type GenerationStatus } from '../../../apis/generations'
 import checkStrongIcon from '../../../assets/design-system/icon-check-strong.svg'
 import checkSubtleIcon from '../../../assets/design-system/icon-check-subtle.svg'
 import warningIcon from '../../../assets/design-system/icon-warning.svg'
@@ -87,7 +87,7 @@ export default function GenerationProgress({ job, onCancel, onSucceeded, onStatu
     try {
       setGeneration(await retryGeneration(worksheetId, id, crypto.randomUUID()))
     } catch (error) {
-      setRetryError(error instanceof Error ? error.message : 'AI 첨삭을 다시 시작하지 못했어요.')
+      setRetryError(retryErrorMessage(error))
     } finally {
       setRetrying(false)
     }
