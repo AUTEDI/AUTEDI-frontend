@@ -26,6 +26,8 @@ export type ManualCommentPanelProps = {
   onDeleteComment: (comment: TeacherComment) => void
   busy: boolean
   error: string
+  /** 최종 저장한 학습지면 추가 폼과 삭제 버튼을 숨기고 저장된 목록만 보여준다. */
+  readOnly?: boolean
 }
 
 /** 수기 첨삭 탭: 표시 도구·유형을 고르고 코멘트를 적어 저장한다. 아래에 저장된 수기 첨삭이 보인다. */
@@ -43,6 +45,7 @@ export default function ManualCommentPanel({
   onDeleteComment,
   busy,
   error,
+  readOnly = false,
 }: ManualCommentPanelProps) {
   const [content, setContent] = useState('')
   // 사진에서 수기 첨삭 표시를 누르면 목록의 그 항목이 보이도록 스크롤한다.
@@ -55,6 +58,7 @@ export default function ManualCommentPanel({
 
   return (
     <div className="flex flex-col gap-ds-24">
+      {!readOnly && (
       <div className="flex flex-col gap-ds-16">
         <h2 className="text-h3 text-text-neutral-default">수기 첨삭 추가</h2>
 
@@ -152,6 +156,7 @@ export default function ManualCommentPanel({
           </div>
         </form>
       </div>
+      )}
 
       <div className="flex flex-col gap-ds-16">
         <h2 className="text-h3 text-text-neutral-default">저장된 수기 첨삭</h2>
@@ -181,7 +186,7 @@ export default function ManualCommentPanel({
                       <img src={chevronIcon} alt="" width={11.75} height={6.5} className={selected ? '' : '-rotate-90'} />
                     </span>
                   </button>
-                  {selected && (
+                  {selected && !readOnly && (
                     <div className="flex justify-end">
                       {/* shortcut: 저장된 수기 첨삭의 내용 고치기(PATCH)는 아직 없다, 편집 UI 디자인이 나오면 updateComment를 붙인다. */}
                       <ActionButton size="sm" variant="secondary" disabled={busy} onClick={() => onDeleteComment(comment)}>

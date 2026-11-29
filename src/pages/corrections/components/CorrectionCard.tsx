@@ -46,10 +46,12 @@ export type CorrectionCardProps = {
   onToggle: () => void
   onDelete: () => void
   onConfirm: () => void
+  /** 최종 저장한 학습지면 삭제·확인 버튼을 숨긴다. */
+  readOnly?: boolean
 }
 
 /** AI 첨삭 카드. 누르면 원문·추천 문장·수정 이유와 삭제·확인 버튼이 펼쳐진다. */
-export default function CorrectionCard({ correction, expanded, dimmed, busy, onToggle, onDelete, onConfirm }: CorrectionCardProps) {
+export default function CorrectionCard({ correction, expanded, dimmed, busy, onToggle, onDelete, onConfirm, readOnly = false }: CorrectionCardProps) {
   const cardRef = useRef<HTMLElement>(null)
   // 사진에서 표시를 눌러 펼쳐져도 카드가 보이도록 목록을 스크롤한다.
   useEffect(() => {
@@ -92,6 +94,7 @@ export default function CorrectionCard({ correction, expanded, dimmed, busy, onT
               )}
             </div>
           </div>
+          {!readOnly && (
           <div className="flex justify-end gap-ds-8">
             <ActionButton size="sm" variant="secondary" disabled={busy} onClick={onDelete}>
               삭제
@@ -100,6 +103,7 @@ export default function CorrectionCard({ correction, expanded, dimmed, busy, onT
               확인
             </ActionButton>
           </div>
+          )}
         </>
       )}
     </article>

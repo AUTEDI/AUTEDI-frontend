@@ -3,11 +3,13 @@ import { useLocation, useNavigate, useParams } from 'react-router'
 import {
   createComment,
   deleteComment,
+  completeWorksheet,
   deleteCorrection,
   getDeletedCorrections,
   getReview,
   moveCorrection,
   restoreCorrection,
+  saveDraft,
   setCorrectionApplied,
   type Correction,
   type Region,
@@ -17,6 +19,7 @@ import {
 import correctionIcon from '../../assets/design-system/icon-correction.svg'
 import suggestionIcon from '../../assets/design-system/icon-suggestion.svg'
 import chevronIcon from '../../assets/design-system/icon-chevron-down.svg'
+import { ApiError } from '../../apis/client'
 import ActionButton from '../../components/common/ActionButton'
 import CompleteModal from './components/CompleteModal'
 import CorrectionCard from './components/CorrectionCard'
@@ -32,6 +35,11 @@ import { trackEvent } from '../../analytics/client'
 import { createCorrectionFlow, flowIdFromState } from '../../analytics/correctionFlow'
 
 const errorMessage = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback)
+const isStale = (error: unknown) => error instanceof ApiError && error.status === 412
+const isCompleted = (error: unknown) => error instanceof ApiError && error.code === 'WORKSHEET_003'
+// 저장 조건(제목·학생 등)이 모자라 임시 저장·완료를 못 할 때. 학생 없이 넘어가는 우회(STUDENT_REQUIRED=false)로 만든 학습지가 여기 걸린다.
+const isMissingInfo = (error: unknown) => error instanceof ApiError && error.code === 'WORKSHEET_002'
+const MISSING_INFO_MESSAGE = '학습지에 학생이 지정되지 않아 저장할 수 없어요. 학생을 등록해 지정한 뒤 다시 시도해 주세요.'
 
 /** AI 첨삭 4단계: 생성된 첨삭을 학습지 위에서 확인하고 고른다. */
 export default function CorrectionReviewPage() {
@@ -170,6 +178,22 @@ export default function CorrectionReviewPage() {
       })
   }
 
+  // 쓰기 요청이 실패했을 때 보여줄 문구. 다른 곳에서 바뀌었으면(412) 최신으로 다시 받고, 최종 저장된 학습지(409)면 읽기 전용으로 바꾼다.
+  const writeError = (error: unknown, fallback: string) => {
+    if (isCompleted(error)) {
+      setReview((prev) => prev && { ...prev, saveStatus: 'COMPLETED' })
+      return '최종 저장된 첨삭이라 더 이상 고칠 수 없어요.'
+    }
+    if (isStale(error)) {
+      getReview(worksheetId)
+        .then((latest) => setReview((prev) => prev && { ...latest, pages: prev.pages }))
+        .catch(() => {})
+      void loadDeleted()
+      return '다른 곳에서 바뀐 내용이 있어 최신 내용으로 다시 불러왔어요. 한 번 더 시도해 주세요.'
+    }
+    return errorMessage(error, fallback)
+  }
+
   const replace = (next: Correction) =>
     setReview((prev) => prev && { ...prev, corrections: prev.corrections.map((item) => (item.id === next.id ? next : item)) })
 
@@ -187,7 +211,7 @@ export default function CorrectionReviewPage() {
     try {
       await action()
     } catch (error) {
-      setActionError(errorMessage(error, fallback))
+      setActionError(writeError(error, fallback))
     } finally {
       setBusyId(null)
     }
@@ -247,7 +271,7 @@ export default function CorrectionReviewPage() {
       await action()
       return true
     } catch (error) {
-      setCommentError(errorMessage(error, fallback))
+      setCommentError(writeError(error, fallback))
       return false
     } finally {
       setCommentBusy(false)
@@ -295,7 +319,7 @@ export default function CorrectionReviewPage() {
       replace(await moveCorrection(worksheetId, correction, regions))
     } catch (error) {
       replace(correction)
-      setActionError(errorMessage(error, '첨삭 위치를 저장하지 못했어요.'))
+      setActionError(writeError(error, '첨삭 위치를 저장하지 못했어요.'))
     }
   }
 
@@ -360,6 +384,49 @@ export default function CorrectionReviewPage() {
     }
   }, [pdf.status, review, meta.title])
 
+  // 임시 저장·첨삭 완료 요청 중인지와 실패 문구
+  const [saving, setSaving] = useState<'draft' | 'complete' | null>(null)
+  const [saveError, setSaveError] = useState('')
+  const saveFailed = (error: unknown, fallback: string) =>
+    setSaveError(isMissingInfo(error) ? MISSING_INFO_MESSAGE : writeError(error, fallback))
+
+  const saveAsDraft = async () => {
+    if (!review) return
+    setSaving('draft')
+    setSaveError('')
+    try {
+      await saveDraft(worksheetId, review.worksheetEtag)
+      analytics.record('Correction Review Left', { reason: 'temporary_save_button' })
+      navigate('/main')
+    } catch (error) {
+      saveFailed(error, '임시 저장하지 못했어요.')
+    } finally {
+      setSaving(null)
+    }
+  }
+
+  const complete = async () => {
+    setSaving('complete')
+    setSaveError('')
+    try {
+      const etag = await completeWorksheet(worksheetId)
+      setReview((prev) => prev && { ...prev, saveStatus: 'COMPLETED', worksheetEtag: etag ?? prev.worksheetEtag })
+      setSelectedId(null)
+      setTool(null)
+      setDraft(null)
+      analytics.view('completion_shown')
+      setCompleteOpen(true)
+      // 모달을 보는 동안 PDF를 미리 만든다.
+      wantPdfRef.current = false
+      setWaitingPdf(false)
+      startPdf()
+    } catch (error) {
+      saveFailed(error, '첨삭을 완료하지 못했어요.')
+    } finally {
+      setSaving(null)
+    }
+  }
+
   const startPdf = () => setPdf({ status: 'building' })
   const savePdf = () => {
     if (!review) return
@@ -384,6 +451,9 @@ export default function CorrectionReviewPage() {
       </CorrectionLayout>
     )
   }
+  // 최종 저장한 학습지는 보기만 한다(서버가 모든 수정을 409로 막는다).
+  const readOnly = review.saveStatus === 'COMPLETED'
+
 
   return (
     <CorrectionLayout step={4}>
@@ -415,8 +485,9 @@ export default function CorrectionReviewPage() {
           }}
           onMoveCorrection={(id, regions) => void moveAiMark(id, regions)}
           onMoveComment={moveCommentMark}
-          tool={tool}
+          tool={readOnly ? null : tool}
           onToolChange={changeTool}
+          readOnly={readOnly}
           kind={kind}
           draft={draft}
           onDraw={(region) => {
@@ -479,6 +550,7 @@ export default function CorrectionReviewPage() {
                   if (comment) selectComment(comment)
                 }}
                 onDeleteComment={removeComment}
+                readOnly={readOnly}
                 busy={commentBusy}
                 error={commentError}
               />
@@ -493,6 +565,7 @@ export default function CorrectionReviewPage() {
                   setActionError('')
                 }}
                 onRestore={restore}
+                readOnly={readOnly}
               />
             ) : (
               <div className="flex flex-col gap-ds-16">
@@ -500,7 +573,7 @@ export default function CorrectionReviewPage() {
                   <div className="flex items-center justify-between gap-ds-12">
                     <h2 className="flex items-center gap-ds-12 text-h3">
                       <span className="text-text-neutral-default">AI 첨삭</span>
-                      <span className="text-text-neutral-subtle">{review.corrections.length}개</span>
+                      <span className="text-text-neutral-muted">{review.corrections.length}개</span>
                     </h2>
                     <button
                       type="button"
@@ -511,7 +584,7 @@ export default function CorrectionReviewPage() {
                         // 다른 곳에서 지웠을 수도 있어 열 때마다 새로 받는다.
                         void loadDeleted()
                       }}
-                      className="flex items-center gap-ds-4 rounded-ds-small px-ds-12 py-[6px] text-label2-semibold text-text-neutral-muted hover:bg-background-neutral-weak"
+                      className="flex items-center gap-ds-4 rounded-ds-small px-ds-12 py-[6px] text-label2-semibold text-text-neutral-subtle hover:bg-background-neutral-weak"
                     >
                       삭제된 항목 {deleted?.length ?? ''}
                       <span aria-hidden="true" className="flex size-ds-16 items-center justify-center">
@@ -548,6 +621,7 @@ export default function CorrectionReviewPage() {
                         onToggle={() => select(correction)}
                         onDelete={() => remove(correction)}
                         onConfirm={() => confirm(correction)}
+                        readOnly={readOnly}
                       />
                     </li>
                   ))}
@@ -556,29 +630,29 @@ export default function CorrectionReviewPage() {
             )}
           </div>
 
-          <div className="flex shrink-0 justify-end gap-ds-8 pt-ds-12">
-            {/* shortcut: 임시 저장 API가 없다(첨삭 반영·삭제·수기 첨삭은 누를 때마다 이미 저장됨), 그래서 홈으로 나가기만 한다. 임시 저장 상태 API가 생기면 함께 부른다. */}
-            <ActionButton size="md" variant="secondary" onClick={() => {
-              analytics.record('Correction Review Left', { reason: 'temporary_save_button' })
-              navigate('/main')
-            }}>
-              임시 저장
-            </ActionButton>
-            {/* shortcut: 첨삭 완료 API가 없어 완료 안내만 띄운다, 완료 처리 API가 생기면 성공한 뒤 띄운다. */}
-            <ActionButton
-              size="md"
-              onClick={() => {
-                // 현재 완료 API가 없어 모달을 연 시점을 기록하며, 서버 저장 완료로 간주하지 않는다.
-                analytics.view('completion_shown')
-                setCompleteOpen(true)
-                // 모달을 보는 동안 PDF를 미리 만든다. 다시 누르면 그 사이 바뀐 첨삭으로 새로 만든다.
-                wantPdfRef.current = false
-                setWaitingPdf(false)
-                startPdf()
-              }}
-            >
-              첨삭 완료
-            </ActionButton>
+          <div className="flex shrink-0 flex-col gap-ds-8 pt-ds-12">
+            {saveError && (
+              <p role="alert" className="text-right text-body2-regular text-text-accent-red">
+                {saveError}
+              </p>
+            )}
+            {readOnly ? (
+              <div className="flex items-center justify-end gap-ds-8">
+                <p className="text-body2-regular text-text-neutral-muted">최종 저장된 첨삭이에요.</p>
+                <ActionButton size="md" variant="secondary" onClick={savePdf} disabled={waitingPdf}>
+                  PDF 저장
+                </ActionButton>
+              </div>
+            ) : (
+              <div className="flex justify-end gap-ds-8">
+                <ActionButton size="md" variant="secondary" disabled={saving !== null} onClick={() => void saveAsDraft()}>
+                  {saving === 'draft' ? '저장 중…' : '임시 저장'}
+                </ActionButton>
+                <ActionButton size="md" disabled={saving !== null} onClick={() => void complete()}>
+                  {saving === 'complete' ? '완료 중…' : '첨삭 완료'}
+                </ActionButton>
+              </div>
+            )}
           </div>
         </aside>
       </div>

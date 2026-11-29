@@ -277,6 +277,8 @@ export type ReviewCanvasProps = {
   /** 선생님이 옮긴 메모 자리. 키는 'ai-{첨삭 ID}' 또는 'comment-{코멘트 ID}'다. 없으면 기본 자리에 둔다. */
   notePositions: Readonly<Record<string, NotePosition>>
   onNoteMove: (key: string, position: NotePosition) => void
+  /** 최종 저장한 학습지: 표시 도구를 숨기고 표시를 옮기지 못하게 한다(눌러서 고르기는 된다). */
+  readOnly?: boolean
 }
 
 /** 첨삭 검토 왼쪽: 페이지 목록과 첨삭 표시가 올라간 학습지 사진 */
@@ -304,6 +306,7 @@ export default function ReviewCanvas({
   onDraw,
   notePositions,
   onNoteMove,
+  readOnly = false,
 }: ReviewCanvasProps) {
   const [zoom, setZoom] = useState(1)
   const photoRef = useRef<HTMLDivElement>(null)
@@ -541,7 +544,7 @@ export default function ReviewCanvas({
         </div>
         <div className="flex shrink-0 items-center gap-ds-8">
           <ZoomControl zoom={zoom} onZoomChange={setZoom} />
-          <EditorToolbar tool={tool} kind={kind} onChange={onToolChange} />
+          {!readOnly && <EditorToolbar tool={tool} kind={kind} onChange={onToolChange} />}
         </div>
       </div>
 
@@ -613,6 +616,7 @@ export default function ReviewCanvas({
                   y: clamp(gesture.y0 + (event.clientY - gesture.clientY) / rect.height, 0, 1 - NOTE_HEIGHT / (size.height || 1)),
                 })
               } else {
+                if (readOnly) return
                 const { x, y } = pointOf(event)
                 const moved = gesture.moved || Math.hypot(event.clientX - gesture.clientX, event.clientY - gesture.clientY) > DRAG_THRESHOLD
                 setGesture({ ...gesture, moved, ...limitShift(regionsOf(gesture.key), x - gesture.x0, y - gesture.y0) })
@@ -625,7 +629,7 @@ export default function ReviewCanvas({
               } else if (gesture?.type === 'move') {
                 const isAi = gesture.key.startsWith('ai-')
                 const id = Number(gesture.key.slice(gesture.key.indexOf('-') + 1))
-                if (!gesture.moved) {
+                if (!gesture.moved || readOnly) {
                   if (isAi) onSelect(id)
                   else onSelectComment(id)
                 } else {

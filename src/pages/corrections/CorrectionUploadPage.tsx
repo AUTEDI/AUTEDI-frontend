@@ -2,19 +2,20 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { createGeneration } from '../../apis/generations'
 import { createWorksheet, getWorksheetFile, saveWorksheetSettings, setWorksheetStudent, type CorrectionArea } from '../../apis/worksheets'
+import closeIcon from '../../assets/design-system/icon-close-brand.svg'
+import infoIcon from '../../assets/design-system/icon-info-brand.svg'
 import ActionButton from '../../components/common/ActionButton'
-import { mockStudents } from '../../mocks/students'
 import { photoError } from '../../utils/photo'
 import { saveWorksheetMeta } from '../../utils/worksheetMeta'
 import { rememberUploadedFiles } from './pageImages'
 import SegmentedControl from '../../components/common/SegmentedControl'
-import Select from '../../components/common/Select'
 import TextField from '../../components/common/TextField'
 import CorrectionLayout from './components/CorrectionLayout'
 import FileDropzone from './components/FileDropzone'
 import FilePreviewPanel, { type PreviewPage } from './components/FilePreviewPanel'
 import GenerationProgress, { type GenerationJob } from './components/GenerationProgress'
 import QrUploadModal from './components/QrUploadModal'
+import StudentSearchField, { type StudentOption } from './components/StudentSearchField'
 import { trackEvent } from '../../analytics/client'
 import { createCorrectionFlow } from '../../analytics/correctionFlow'
 
@@ -33,6 +34,20 @@ type Levels = Record<AreaId, Level>
 const DEFAULT_LEVELS: Levels = { grammar: 'standard', vocabulary: 'standard', structure: 'standard', content: 'standard' }
 // 마지막으로 고른 첨삭 영역 설정을 다음 첨삭에 다시 적용한다.
 const LEVELS_KEY = 'autedi.correctionLevels'
+// 첨삭 강도 안내를 닫았는지. 한 번 닫으면 이 브라우저에서는 다시 보여주지 않는다.
+const LEVEL_TIP_KEY = 'autedi.levelTipDismissed'
+const REQUIRED_MESSAGE = '필수 입력란입니다.'
+// shortcut: 개발 서버에 등록된 학생이 없어 학생 없이도 넘어갈 수 있게 해 둔다. 학생이 등록되면 true로 되돌린다.
+// false인 동안은 학생을 안 고르면 서버에 제목·학생 저장(PATCH, 둘 다 필수)을 건너뛰고 이 브라우저에만 제목을 남긴다.
+const STUDENT_REQUIRED = false
+
+function loadTipDismissed() {
+  try {
+    return localStorage.getItem(LEVEL_TIP_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
 
 function loadLevels(): Levels {
   try {
@@ -80,10 +95,15 @@ export default function CorrectionUploadPage() {
   const candidate = (location.state as { student?: { id?: unknown; name?: unknown } } | null)?.student
   const selectedStudent = typeof candidate?.id === 'string' && /^[1-9]\d*$/.test(candidate.id) && Number.isSafeInteger(Number(candidate.id)) && typeof candidate.name === 'string'
     ? { id: candidate.id, name: candidate.name } : null
-  const studentOptions = selectedStudent ? [selectedStudent] : mockStudents
   const [analytics] = useState(() => createCorrectionFlow(trackEvent))
   const [title, setTitle] = useState('')
-  const [studentId, setStudentId] = useState(() => selectedStudent?.id ?? '')
+  // 학생 상세에서 시작한 첨삭은 그 학생을 미리 고른 상태로 연다.
+  const [student, setStudent] = useState<StudentOption | null>(() =>
+    selectedStudent ? { ...selectedStudent, grade: '', className: '' } : null,
+  )
+  // 확인을 눌렀을 때 제목·학생이 비어 있었으면 그 칸에 필수 안내를 띄운다.
+  const [showRequired, setShowRequired] = useState(false)
+  const [tipDismissed, setTipDismissed] = useState(loadTipDismissed)
   const [levels, setLevels] = useState(loadLevels)
   const [qrOpen, setQrOpen] = useState(false)
   const [pages, setPages] = useState<UploadPage[]>([])
@@ -166,6 +186,11 @@ export default function CorrectionUploadPage() {
   }
   // 확인: 바로 AI 첨삭 중 화면으로 넘어가고, 미리 올리던 학습지를 기다린 뒤 설정을 저장하고 생성을 요청한다.
   const confirm = async () => {
+    if (!title.trim() || (STUDENT_REQUIRED && !student)) {
+      setShowRequired(true)
+      return
+    }
+    const chosenStudent = student
     analytics.record('Correction Generation Requested', { file_count: pages.length })
     let preparationStage = 'upload'
     const controller = new AbortController()
@@ -183,15 +208,13 @@ export default function CorrectionUploadPage() {
       const worksheetId = await upload.worksheetId
       rememberUploadedFiles(worksheetId, upload.pages.map((page) => page.file))
       if (controller.signal.aborted) return
-      // 학생 상세에서 시작한 첨삭은 서버에도 학생을 지정한다.
-      if (selectedStudent && studentId === selectedStudent.id) {
-        await setWorksheetStudent(worksheetId, Number(studentId), (title.trim() || upload.pages[0]?.name || '새 첨삭').slice(0, 255), controller.signal)
+      preparationStage = 'metadata'
+      if (chosenStudent) {
+        await setWorksheetStudent(worksheetId, Number(chosenStudent.id), (title.trim() || upload.pages[0]?.name || '새 첨삭').slice(0, 255), controller.signal)
         if (controller.signal.aborted) return
       }
-      saveWorksheetMeta(worksheetId, {
-        title: title.trim(),
-        studentName: studentOptions.find((student) => student.id === studentId)?.name ?? '',
-      })
+      // 검토 화면이 바로 쓰도록 이 브라우저에도 남긴다.
+      saveWorksheetMeta(worksheetId, { title: title.trim(), studentName: chosenStudent?.name ?? '' })
       preparationStage = 'settings'
       await saveWorksheetSettings(
         worksheetId,
@@ -270,63 +293,104 @@ export default function CorrectionUploadPage() {
           <FileDropzone className="min-w-px flex-1" onFilesSelected={addFiles} onQrUploadClick={() => setQrOpen(true)} />
         )}
 
-        <aside aria-label="첨삭 설정" hidden={!!generating} className="flex w-[400px] shrink-0 flex-col gap-ds-48 px-ds-24 pt-ds-24">
-          <section className="flex flex-col gap-ds-24">
-            <div className="flex flex-col gap-ds-4">
-              <h2 className="text-h3 text-text-neutral-default">파일 설정</h2>
-              <p className="text-body2-regular text-text-neutral-muted">파일의 제목과 저장할 학생을 선택하세요.</p>
-            </div>
-            <div className="flex flex-col gap-ds-16">
-              <div className="flex items-center gap-ds-8">
-                <span aria-hidden="true" className="w-[100px] text-label2-semibold text-text-neutral-muted">파일 제목</span>
-                <TextField label="파일 제목" value={title} onValueChange={setTitle} />
+        <aside aria-label="첨삭 설정" hidden={!!generating} className="flex w-[400px] shrink-0 flex-col px-ds-24 pt-ds-24">
+          {/* 설정 내용만 스크롤되고, 취소·확인은 패널 맨 아래(왼쪽 사진 영역과 같은 높이)에 붙는다. */}
+          <div className="flex min-h-0 flex-1 flex-col gap-ds-48 overflow-y-auto">
+            <section className="flex flex-col gap-ds-24">
+              <div className="flex flex-col gap-ds-4">
+                <h2 className="text-h3 text-text-neutral-default">파일 설정</h2>
+                <p className="text-body2-regular text-text-neutral-muted">파일의 제목과 저장할 학생을 선택하세요.</p>
               </div>
-              <div className="flex items-center gap-ds-8">
-                <span aria-hidden="true" className="w-[100px] text-label2-semibold text-text-neutral-muted">학생 선택</span>
-                <Select
-                  label="학생 선택"
-                  options={studentOptions.map((student) => ({ value: student.id, label: student.name }))}
-                  value={studentId}
-                  onValueChange={setStudentId}
-                />
-              </div>
-            </div>
-          </section>
-
-          <section className="flex flex-col gap-ds-24">
-            <div className="flex flex-col gap-ds-4">
-              <h2 className="text-h3 text-text-neutral-default">첨삭 영역</h2>
-              <p className="text-body2-regular text-text-neutral-muted">이전 첨삭에서 사용한 설정이 자동으로 적용돼요.</p>
-            </div>
-            <div className="flex flex-col gap-ds-16">
-              {AREAS.map((area) => (
-                <div key={area.id} className="flex items-center justify-between">
-                  <span aria-hidden="true" className="text-label2-semibold whitespace-nowrap text-text-neutral-default">
-                    {area.label}
+              <div className="flex flex-col gap-ds-16">
+                <div className="flex items-start gap-ds-8">
+                  <span aria-hidden="true" className="flex h-[42px] w-[100px] shrink-0 items-center text-label2-semibold text-text-neutral-muted">
+                    파일 제목&nbsp;<span className="text-icon-accent-red">*</span>
                   </span>
-                  <SegmentedControl<Level>
-                    label={`${area.label} 첨삭 정도`}
-                    value={levels[area.id]}
-                    onValueChange={(level) => {
-                      if (level !== levels[area.id]) {
-                        analytics.record('Correction Settings Changed', { area: area.area, previous_level: levels[area.id], level })
-                      }
-                      const next = { ...levels, [area.id]: level }
-                      setLevels(next)
-                      try {
-                        localStorage.setItem(LEVELS_KEY, JSON.stringify(next))
-                      } catch {
-                        // 저장할 수 없어도 이번 화면에서는 고른 값을 쓴다.
-                      }
-                    }}
+                  <TextField
+                    label="파일 제목"
+                    required
+                    value={title}
+                    onValueChange={setTitle}
+                    error={showRequired && !title.trim() ? REQUIRED_MESSAGE : undefined}
                   />
                 </div>
-              ))}
-            </div>
-          </section>
+                <div className="flex items-start gap-ds-8">
+                  <span aria-hidden="true" className="flex h-ds-40 w-[100px] shrink-0 items-center text-label2-semibold text-text-neutral-muted">
+                    학생 선택{STUDENT_REQUIRED && <>&nbsp;<span className="text-icon-accent-red">*</span></>}
+                  </span>
+                  <StudentSearchField
+                    label="학생 선택"
+                    value={student}
+                    onValueChange={setStudent}
+                    error={STUDENT_REQUIRED && showRequired && !student ? REQUIRED_MESSAGE : undefined}
+                  />
+                </div>
+              </div>
+            </section>
+
+            <section className="flex flex-col gap-ds-12">
+              <h2 className="text-h3 text-text-neutral-default">AI 첨삭 설정</h2>
+              <div className="flex flex-col gap-ds-24">
+                {!tipDismissed && (
+                  <div className="flex flex-col gap-ds-4 rounded-ds-small bg-background-brand-weak px-ds-20 py-ds-16">
+                    <div className="flex items-center justify-between gap-ds-8">
+                      <p className="flex items-center gap-ds-8 text-label2-semibold text-text-brand-strong">
+                        <span aria-hidden="true" className="flex size-ds-16 shrink-0 items-center justify-center">
+                          <img src={infoIcon} alt="" width={13.25} height={13.25} />
+                        </span>
+                        학생 수준에 맞는 첨삭 강도를 설정해주세요.
+                      </p>
+                      <button
+                        type="button"
+                        aria-label="첨삭 강도 안내 닫기"
+                        onClick={() => {
+                          setTipDismissed(true)
+                          try {
+                            localStorage.setItem(LEVEL_TIP_KEY, 'true')
+                          } catch {
+                            // 저장할 수 없어도 이번 화면에서는 닫는다.
+                          }
+                        }}
+                        className="flex size-ds-16 shrink-0 items-center justify-center rounded-ds-small hover:opacity-70"
+                      >
+                        <img src={closeIcon} alt="" width={10.25} height={10.25} />
+                      </button>
+                    </div>
+                    <p className="text-caption text-text-neutral-muted">설정한 강도에 따라 AI의 첨삭 범위와 깊이가 달라져요.</p>
+                  </div>
+                )}
+                <div className="flex flex-col gap-ds-16">
+                  {AREAS.map((area) => (
+                    <div key={area.id} className="flex items-center justify-between">
+                      <span aria-hidden="true" className="text-label2-semibold whitespace-nowrap text-text-neutral-default">
+                        {area.label}
+                      </span>
+                      <SegmentedControl<Level>
+                        label={`${area.label} 첨삭 정도`}
+                        value={levels[area.id]}
+                        onValueChange={(level) => {
+                          if (level !== levels[area.id]) {
+                            analytics.record('Correction Settings Changed', { area: area.area, previous_level: levels[area.id], level })
+                          }
+                          const next = { ...levels, [area.id]: level }
+                          setLevels(next)
+                          try {
+                            localStorage.setItem(LEVELS_KEY, JSON.stringify(next))
+                          } catch {
+                            // 저장할 수 없어도 이번 화면에서는 고른 값을 쓴다.
+                          }
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+          </div>
 
           {reviewing && (
-            <div className="mt-auto flex items-center justify-end gap-ds-8">
+            <div className="flex shrink-0 items-center justify-end gap-ds-8 pt-ds-12">
               <ActionButton size="md" variant="secondary" onClick={clearPages}>
                 취소
               </ActionButton>
