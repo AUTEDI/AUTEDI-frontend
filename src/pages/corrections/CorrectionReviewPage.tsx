@@ -663,6 +663,7 @@ export default function CorrectionReviewPage() {
           student={meta.studentName}
         onClose={() => setCompleteOpen(false)}
         onStartNew={() => navigate('/corrections')}
+        onGoHome={() => navigate('/main')}
         onSavePdf={savePdf}
         savingPdf={waitingPdf}
         pdfError={pdf.status === 'error' && !waitingPdf ? pdf.message : ''}
