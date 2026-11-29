@@ -23,5 +23,5 @@ export function filterCorrectionHistory(items: readonly Correction[], filters: H
       && (!filters.teacherId || item.teacher.id === filters.teacherId)
       && (!query || [item.title, item.student.name, item.teacher.name].some(value => normalize(value).includes(query))),
     )
-    .sort((a, b) => filters.sort === 'oldest' ? a.createdAt.localeCompare(b.createdAt) : b.createdAt.localeCompare(a.createdAt))
+    .sort((a, b) => filters.sort === 'oldest' ? a.savedAt.localeCompare(b.savedAt) : b.savedAt.localeCompare(a.savedAt))
 }
