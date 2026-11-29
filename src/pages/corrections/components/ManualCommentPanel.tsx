@@ -26,6 +26,8 @@ export type ManualCommentPanelProps = {
   onDeleteComment: (comment: TeacherComment) => void
   busy: boolean
   error: string
+  /** 값이 바뀔 때마다 수정 제안 입력칸에 커서를 둔다(사진에서 선을 긋거나 옮긴 직후). */
+  focusSignal?: number
   /** 최종 저장한 학습지면 추가 폼과 삭제 버튼을 숨기고 저장된 목록만 보여준다. */
   readOnly?: boolean
 }
@@ -46,8 +48,13 @@ export default function ManualCommentPanel({
   busy,
   error,
   readOnly = false,
+  focusSignal = 0,
 }: ManualCommentPanelProps) {
   const [content, setContent] = useState('')
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    if (focusSignal) textareaRef.current?.focus()
+  }, [focusSignal])
   // 사진에서 수기 첨삭 표시를 누르면 목록의 그 항목이 보이도록 스크롤한다.
   const selectedRef = useRef<HTMLLIElement>(null)
   useEffect(() => {
@@ -121,6 +128,7 @@ export default function ManualCommentPanel({
                 <div className="flex h-[91px] flex-col justify-between rounded-ds-medium border border-solid border-border-neutral-default px-ds-12 py-ds-8 focus-within:outline-2 focus-within:outline-border-brand-focus">
                   <textarea
                     id="manual-comment"
+                    ref={textareaRef}
                     value={content}
                     maxLength={MAX_LENGTH}
                     placeholder="수정할 내용을 입력하세요."

@@ -389,6 +389,8 @@ export default function CorrectionReviewPage() {
   const [saveError, setSaveError] = useState('')
   // 임시 저장에 성공하면 잠깐 "임시 저장했어요"를 보여준다. 화면은 그대로 둔다.
   const [draftSaved, setDraftSaved] = useState(false)
+  // 사진에서 수기 첨삭 선을 긋거나 옮기면 올려서, 수정 제안 입력칸에 커서를 보낸다.
+  const [commentFocus, setCommentFocus] = useState(0)
   useEffect(() => {
     if (!draftSaved) return
     const timer = setTimeout(() => setDraftSaved(false), 3000)
@@ -503,9 +505,11 @@ export default function CorrectionReviewPage() {
             if (!tool) return
             analytics.manual('region_selected', { source: 'canvas', tab, tool, kind })
             setDraft({ region, tool })
+            setCommentFocus((count) => count + 1)
           }}
           onDraftMove={(region) => {
             setDraft((prev) => prev && { ...prev, region })
+            setCommentFocus((count) => count + 1)
           }}
           notePositions={notePositions}
           onNoteMove={(key, position) => setNotePositions((prev) => ({ ...prev, [key]: position }))}
@@ -562,6 +566,7 @@ export default function CorrectionReviewPage() {
                   if (comment) selectComment(comment)
                 }}
                 onDeleteComment={removeComment}
+                focusSignal={commentFocus}
                 readOnly={readOnly}
                 busy={commentBusy}
                 error={commentError}
