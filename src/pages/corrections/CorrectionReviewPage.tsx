@@ -340,7 +340,8 @@ export default function CorrectionReviewPage() {
   // 수기 첨삭은 저장 뒤 위치를 바꿀 수 없어서(API), 새 자리에 다시 저장하고 원래 것을 지운다.
   const moveCommentMark = (id: number, regions: Region[]) => {
     const comment = review?.comments.find((item) => item.id === id)
-    if (!comment) return
+    // 임시 저장·완료 중에는 옮기지 않는다(완료와 겹치면 옛 표시가 지워지지 않고 남는다).
+    if (!comment || saving !== null) return
     const swap = (from: TeacherComment, to: TeacherComment) =>
       setReview((prev) => prev && { ...prev, comments: prev.comments.map((item) => (item.id === from.id ? to : item)) })
     swap(comment, { ...comment, regions })
@@ -606,7 +607,7 @@ export default function CorrectionReviewPage() {
                 content={draftText}
                 onContentChange={setDraftText}
                 readOnly={readOnly}
-                busy={commentBusy}
+                busy={commentBusy || saving !== null}
                 error={commentError}
               />
             ) : showDeleted ? (
@@ -708,7 +709,8 @@ export default function CorrectionReviewPage() {
                 <ActionButton size="md" variant="secondary" disabled={saving !== null} onClick={() => void saveAsDraft()}>
                   {saving === 'draft' ? '저장 중…' : '임시 저장'}
                 </ActionButton>
-                <ActionButton size="md" disabled={saving !== null} onClick={() => void complete()}>
+                {/* 수기·AI 첨삭 저장이 진행 중이면 완료를 막는다(이동 중 완료되면 옛 표시와 새 표시가 함께 남을 수 있다). */}
+                <ActionButton size="md" disabled={saving !== null || commentBusy || busyId !== null} onClick={() => void complete()}>
                   {saving === 'complete' ? '완료 중…' : '첨삭 완료'}
                 </ActionButton>
               </div>
