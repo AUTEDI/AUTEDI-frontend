@@ -1,8 +1,7 @@
 import zoomInIcon from '../../../assets/design-system/icon-zoom-in.svg'
 import zoomOutIcon from '../../../assets/design-system/icon-zoom-out.svg'
+import { ZOOM_MIN, ZOOM_MAX } from './useCanvasZoom'
 
-const ZOOM_MIN = 0.5
-const ZOOM_MAX = 2
 const ZOOM_STEP = 0.1
 
 export type ZoomControlProps = {

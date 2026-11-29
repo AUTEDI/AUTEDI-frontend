@@ -54,7 +54,8 @@ export default function StudentGrowthPage() {
   const monthly = expanded && period === '6M'
   const points = monthly ? monthlyGrowthPoints(ordered, series.map(item => item.area)) : (expanded ? ordered : ordered.slice(-5)).map(chartPoint)
   const choices = series.filter(item => item.area !== 'GRAMMAR_MECHANICS' || report?.series.some(status => status.area === item.area))
-  const visible = choices.filter(item => selectedAreas.length === 0 || selectedAreas.includes(item.area))
+  const activeAreas = selectedAreas.filter(area => choices.some(item => item.area === area))
+  const visible = choices.filter(item => activeAreas.length === 0 || activeAreas.includes(item.area))
   const hasValues = points.some(point => visible.some(item => point[item.area] !== null))
   const hoveredPoint = hovered === null || isRefreshing ? undefined : points[hovered]
   const hoveredFeedback = hoveredPoint?.records.flatMap(record => record.areas).filter(point => visible.some(item => item.area === point.area)).flatMap(point => point.representativeFeedback).find(feedback => feedback.content)?.content
@@ -73,14 +74,14 @@ export default function StudentGrowthPage() {
     </div>
     {expanded && <div className="flex flex-wrap items-center justify-between gap-ds-16">
       <div role="group" aria-label="그래프 영역 필터" className="flex flex-wrap gap-ds-8">
-        <button type="button" aria-pressed={selectedAreas.length === 0} onClick={() => { setSelectedAreas([]); setHovered(null) }} className={`cursor-pointer rounded-ds-full px-ds-12 py-ds-4 text-label3-medium focus-visible:outline-2 focus-visible:outline-border-brand-focus ${selectedAreas.length === 0 ? 'bg-background-neutral-secondary text-text-neutral-inverse' : 'bg-background-neutral-weak text-ds-gray-500 hover:bg-background-neutral-subtle'}`}>전체</button>
+        <button type="button" aria-pressed={activeAreas.length === 0} onClick={() => { setSelectedAreas([]); setHovered(null) }} className={`cursor-pointer rounded-ds-full px-ds-12 py-ds-4 text-label3-medium focus-visible:outline-2 focus-visible:outline-border-brand-focus ${activeAreas.length === 0 ? 'bg-background-neutral-secondary text-text-neutral-inverse' : 'bg-background-neutral-weak text-ds-gray-500 hover:bg-background-neutral-subtle'}`}>전체</button>
         {choices.map(item => <button key={item.area} type="button" aria-pressed={selectedAreas.includes(item.area)} onClick={() => toggleArea(item.area)} className={`flex cursor-pointer items-center gap-ds-8 rounded-ds-full px-ds-12 py-ds-4 text-label3-medium focus-visible:outline-2 focus-visible:outline-border-brand-focus ${selectedAreas.includes(item.area) ? 'bg-background-neutral-secondary text-text-neutral-inverse' : 'bg-background-neutral-weak text-ds-gray-500 hover:bg-background-neutral-subtle'}`}><span aria-hidden="true" className="size-ds-12 rounded-ds-full" style={{ background: item.color }} />{item.label}</button>)}
       </div>
       <Select label="성장 그래프 기간" variant="filter" options={periodOptions} value={period} onValueChange={value => { setPeriod(value as GrowthPeriod); setHovered(null) }} />
     </div>}
     <div className="flex min-h-0 flex-1 flex-col">
       <p className="mb-ds-4 text-label3-medium text-text-neutral-muted">{monthly ? '첨삭 1건당 평균 오류 수' : '100단어당 오류 수'}</p>
-      {isLoading ? <div role="status" className="flex flex-1 items-center justify-center text-body2-regular text-text-neutral-subtle">성장 기록을 불러오는 중이에요.</div>
+      {isLoading || isRefreshing ? <div role="status" className="flex flex-1 items-center justify-center text-body2-regular text-text-neutral-subtle">성장 기록을 불러오는 중이에요.</div>
         : error ? <div className="flex flex-1 flex-col items-center justify-center gap-ds-12"><p role="alert" className="text-body2-regular text-text-accent-red">{error}</p><ActionButton variant="secondary" onClick={reload}>다시 불러오기</ActionButton></div>
         : !hasValues ? <p role="status" className="flex flex-1 items-center justify-center text-center text-body2-regular text-text-neutral-subtle">{report?.dataStatus === 'EMPTY' ? '아직 완료된 첨삭 기록이 없어요.' : '선택한 조건에 비교 가능한 성장 기록이 없어요.'}</p>
         : <div className="min-h-0 flex-1 overflow-x-auto"><div style={{ height: expanded ? 255 : 280, minWidth: expanded ? Math.max(600, points.length * 120) : 0 }}>
