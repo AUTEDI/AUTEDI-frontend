@@ -395,7 +395,7 @@ export default function CorrectionReviewPage() {
     setSaving('draft')
     setSaveError('')
     try {
-      await saveDraft(worksheetId, review.worksheetEtag)
+      await saveDraft(worksheetId)
       analytics.record('Correction Review Left', { reason: 'temporary_save_button' })
       navigate('/main')
     } catch (error) {

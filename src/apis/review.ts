@@ -185,15 +185,15 @@ const savedEtag = (value: unknown) => {
   return typeof etag === 'string' ? etag : null
 }
 
-/** 지금 편집 상태를 임시 저장한다. If-Match는 선택이라 ETag가 없으면 빼고 보낸다. 새 학습지 ETag를 돌려준다. */
-export async function saveDraft(worksheetId: number, worksheetEtag: string | null): Promise<string | null> {
+/**
+ * 지금 편집 상태를 임시 저장한다. 새 학습지 ETag를 돌려준다.
+ * If-Match는 선택이라 보내지 않는다: 첨삭·수기 첨삭을 고치면 서버의 학습지 ETag도 바뀌는 것으로 보여,
+ * 화면을 처음 열 때 받은 ETag를 보내면 혼자 작업해도 412(다른 곳에서 바뀜)가 날 수 있다.
+ */
+export async function saveDraft(worksheetId: number): Promise<string | null> {
   return savedEtag(
     await request(
-      {
-        method: 'post',
-        url: `/api/v1/worksheets/${worksheetId}/save-draft`,
-        headers: { ...authHeader(), ...(worksheetEtag ? { 'If-Match': worksheetEtag } : {}) },
-      },
+      { method: 'post', url: `/api/v1/worksheets/${worksheetId}/save-draft`, headers: authHeader() },
       '임시 저장하지 못했어요. 다시 시도해 주세요.',
     ),
   )
