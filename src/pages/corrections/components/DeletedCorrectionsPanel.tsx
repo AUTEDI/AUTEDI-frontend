@@ -60,11 +60,11 @@ export default function DeletedCorrectionsPanel({ corrections, loadError, action
                 <p className="text-body1-regular text-ds-gray-600">{correction.originalText}</p>
               </div>
               {!readOnly && (
-              <div className="flex justify-end">
-                <ActionButton size="sm" variant="neutral" disabled={busyId === correction.id} onClick={() => onRestore(correction)}>
-                  복원
-                </ActionButton>
-              </div>
+                <div className="flex justify-end">
+                  <ActionButton size="sm" variant="neutral" disabled={busyId === correction.id} onClick={() => onRestore(correction)}>
+                    복원
+                  </ActionButton>
+                </div>
               )}
             </li>
           ))}

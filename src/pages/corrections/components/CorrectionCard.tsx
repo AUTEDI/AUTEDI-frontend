@@ -95,14 +95,14 @@ export default function CorrectionCard({ correction, expanded, dimmed, busy, onT
             </div>
           </div>
           {!readOnly && (
-          <div className="flex justify-end gap-ds-8">
-            <ActionButton size="sm" variant="secondary" disabled={busy} onClick={onDelete}>
-              삭제
-            </ActionButton>
-            <ActionButton size="sm" variant="neutral" disabled={busy} onClick={onConfirm}>
-              확인
-            </ActionButton>
-          </div>
+            <div className="flex justify-end gap-ds-8">
+              <ActionButton size="sm" variant="secondary" disabled={busy} onClick={onDelete}>
+                삭제
+              </ActionButton>
+              <ActionButton size="sm" variant="neutral" disabled={busy} onClick={onConfirm}>
+                확인
+              </ActionButton>
+            </div>
           )}
         </>
       )}

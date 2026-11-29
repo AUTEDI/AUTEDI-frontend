@@ -59,103 +59,103 @@ export default function ManualCommentPanel({
   return (
     <div className="flex flex-col gap-ds-24">
       {!readOnly && (
-      <div className="flex flex-col gap-ds-16">
-        <h2 className="text-h3 text-text-neutral-default">수기 첨삭 추가</h2>
+        <div className="flex flex-col gap-ds-16">
+          <h2 className="text-h3 text-text-neutral-default">수기 첨삭 추가</h2>
 
-        <form
-          className="flex flex-col gap-ds-24 rounded-ds-medium border border-solid border-border-neutral-default bg-background-neutral-default p-ds-16"
-          onSubmit={async (event) => {
-            event.preventDefault()
-            if (await onSave(content.trim())) setContent('')
-          }}
-        >
-          <div className="flex flex-col gap-ds-16">
-            <div className="flex flex-col gap-ds-8">
-              <div className={row}>
-                <span aria-hidden="true" className={rowLabel}>도구</span>
-                  <Select
-                  label="도구"
-                  compact
-                  className="!w-[120px]"
-                  options={COMMENT_TOOLS.map((item) => ({
-                    value: item.type,
-                    label: item.label,
-                    icon: (
-                      <span className="flex size-ds-16 shrink-0 items-center justify-center">
-                        <img src={item.icon} alt="" width={item.size[0]} height={item.size[1]} className={item.type === 'CARET' ? '-scale-y-100' : ''} />
-                      </span>
-                    ),
-                  }))}
-                  // 도구가 꺼져 있어도 기본 도구인 밑줄을 보여준다. 고르면 그 도구가 켜진다.
-                  value={tool ?? 'UNDERLINE'}
-                  onValueChange={(value) => onToolChange(value as CommentTool)}
-                />
-              </div>
-              <div className={row}>
-                <span aria-hidden="true" className={rowLabel}>첨삭 유형</span>
-                <Select
-                  label="첨삭 유형"
-                  compact
-                  className="!w-[120px]"
-                  options={COMMENT_KINDS.map((item) => ({
-                    value: item.color,
-                    label: item.label,
-                    tone: toneOf(item.color),
-                    icon: (
-                      <span className="flex size-ds-16 shrink-0 items-center justify-center">
-                        {item.color === 'RED' ? (
-                          <img src={correctionIcon} alt="" width={13.2} height={12} />
-                        ) : (
-                          <img src={suggestionIcon} alt="" width={16} height={16} />
-                        )}
-                      </span>
-                    ),
-                  }))}
-                  value={kind}
-                  onValueChange={(value) => onKindChange(value as CommentKind)}
-                />
-              </div>
-            </div>
+          <form
+            className="flex flex-col gap-ds-24 rounded-ds-medium border border-solid border-border-neutral-default bg-background-neutral-default p-ds-16"
+            onSubmit={async (event) => {
+              event.preventDefault()
+              if (await onSave(content.trim())) setContent('')
+            }}
+          >
             <div className="flex flex-col gap-ds-16">
-              <label htmlFor="manual-comment" className={rowLabel}>수정 제안</label>
-              <div className="flex h-[91px] flex-col justify-between rounded-ds-medium border border-solid border-border-neutral-default px-ds-12 py-ds-8 focus-within:outline-2 focus-within:outline-border-brand-focus">
-                <textarea
-                  id="manual-comment"
-                  value={content}
-                  maxLength={MAX_LENGTH}
-                  placeholder="수정할 내용을 입력하세요."
-                  onChange={(event) => setContent(event.target.value)}
-                  className="min-h-px flex-1 resize-none bg-transparent text-body2-regular text-text-neutral-default outline-none placeholder:text-text-neutral-subtle"
-                />
-                <p className="text-right text-caption text-text-neutral-muted">
-                  {content.length}/{MAX_LENGTH}
-                </p>
+              <div className="flex flex-col gap-ds-8">
+                <div className={row}>
+                  <span aria-hidden="true" className={rowLabel}>도구</span>
+                    <Select
+                    label="도구"
+                    compact
+                    className="!w-[120px]"
+                    options={COMMENT_TOOLS.map((item) => ({
+                      value: item.type,
+                      label: item.label,
+                      icon: (
+                        <span className="flex size-ds-16 shrink-0 items-center justify-center">
+                          <img src={item.icon} alt="" width={item.size[0]} height={item.size[1]} className={item.type === 'CARET' ? '-scale-y-100' : ''} />
+                        </span>
+                      ),
+                    }))}
+                    // 도구가 꺼져 있어도 기본 도구인 밑줄을 보여준다. 고르면 그 도구가 켜진다.
+                    value={tool ?? 'UNDERLINE'}
+                    onValueChange={(value) => onToolChange(value as CommentTool)}
+                  />
+                </div>
+                <div className={row}>
+                  <span aria-hidden="true" className={rowLabel}>첨삭 유형</span>
+                  <Select
+                    label="첨삭 유형"
+                    compact
+                    className="!w-[120px]"
+                    options={COMMENT_KINDS.map((item) => ({
+                      value: item.color,
+                      label: item.label,
+                      tone: toneOf(item.color),
+                      icon: (
+                        <span className="flex size-ds-16 shrink-0 items-center justify-center">
+                          {item.color === 'RED' ? (
+                            <img src={correctionIcon} alt="" width={13.2} height={12} />
+                          ) : (
+                            <img src={suggestionIcon} alt="" width={16} height={16} />
+                          )}
+                        </span>
+                      ),
+                    }))}
+                    value={kind}
+                    onValueChange={(value) => onKindChange(value as CommentKind)}
+                  />
+                </div>
               </div>
+              <div className="flex flex-col gap-ds-16">
+                <label htmlFor="manual-comment" className={rowLabel}>수정 제안</label>
+                <div className="flex h-[91px] flex-col justify-between rounded-ds-medium border border-solid border-border-neutral-default px-ds-12 py-ds-8 focus-within:outline-2 focus-within:outline-border-brand-focus">
+                  <textarea
+                    id="manual-comment"
+                    value={content}
+                    maxLength={MAX_LENGTH}
+                    placeholder="수정할 내용을 입력하세요."
+                    onChange={(event) => setContent(event.target.value)}
+                    className="min-h-px flex-1 resize-none bg-transparent text-body2-regular text-text-neutral-default outline-none placeholder:text-text-neutral-subtle"
+                  />
+                  <p className="text-right text-caption text-text-neutral-muted">
+                    {content.length}/{MAX_LENGTH}
+                  </p>
+                </div>
+              </div>
+              {error ? (
+                <p role="alert" className="text-body2-regular text-text-accent-red">{error}</p>
+              ) : (
+                !hasRegion && <p className="text-caption text-text-neutral-muted">사진에서 첨삭할 부분을 먼저 끌어서 골라주세요.</p>
+              )}
             </div>
-            {error ? (
-              <p role="alert" className="text-body2-regular text-text-accent-red">{error}</p>
-            ) : (
-              !hasRegion && <p className="text-caption text-text-neutral-muted">사진에서 첨삭할 부분을 먼저 끌어서 골라주세요.</p>
-            )}
-          </div>
-          <div className="flex justify-end gap-ds-10">
-            <ActionButton
-              size="sm"
-              variant="secondary"
-              disabled={busy}
-              onClick={() => {
-                setContent('')
-                onCancel()
-              }}
-            >
-              취소
-            </ActionButton>
-            <ActionButton type="submit" size="sm" variant="neutral" disabled={busy || !hasRegion || !content.trim()}>
-              저장
-            </ActionButton>
-          </div>
-        </form>
-      </div>
+            <div className="flex justify-end gap-ds-10">
+              <ActionButton
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => {
+                  setContent('')
+                  onCancel()
+                }}
+              >
+                취소
+              </ActionButton>
+              <ActionButton type="submit" size="sm" variant="neutral" disabled={busy || !hasRegion || !content.trim()}>
+                저장
+              </ActionButton>
+            </div>
+          </form>
+        </div>
       )}
 
       <div className="flex flex-col gap-ds-16">
