@@ -1,4 +1,5 @@
 import { apiClient, ApiError, authHeader, request } from './client'
+import type { Correction, CorrectionPage, CorrectionPerson } from '../types/correction'
 
 export type CorrectionArea = 'GRAMMAR_SPELLING' | 'VOCABULARY_EXPRESSION' | 'SENTENCE_STRUCTURE' | 'CONTENT_SUMMARY'
 export type CorrectionLevel = 'STANDARD' | 'ADVANCED'
@@ -83,4 +84,70 @@ export async function saveWorksheetSettings(
     { method: 'put', url: `/api/v1/worksheets/${worksheetId}/settings`, data: { areas }, headers: authHeader(), signal },
     '첨삭 영역을 저장하지 못했어요. 다시 시도해 주세요.',
   )
+}
+
+const invalidList = () => new ApiError('첨삭 이력의 응답 형식을 확인할 수 없어요. 다시 불러와 주세요.')
+const listRecord = (value: unknown): Record<string, unknown> => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw invalidList()
+  return value as Record<string, unknown>
+}
+const listCount = (value: unknown): number => {
+  if (!Number.isSafeInteger(value) || (value as number) < 0) throw invalidList()
+  return value as number
+}
+const listText = (value: unknown) => (typeof value === 'string' ? value : '')
+const person = (value: unknown, idKey: string): CorrectionPerson => {
+  const data = value == null ? {} : listRecord(value)
+  return { id: data[idKey] == null ? '' : String(listCount(data[idKey])), name: listText(data.name) }
+}
+
+/** 목록의 한 줄. 저장 전(UNSAVED) 학습지는 명세상 오지 않지만, 오면 목록에서 뺀다. */
+function toCorrection(value: unknown): Correction | null {
+  const data = listRecord(value)
+  const status = data.saveStatus === 'TEMP_SAVED' ? 'draft' : data.saveStatus === 'COMPLETED' ? 'completed' : null
+  if (!status) return null
+  return {
+    id: String(listCount(data.worksheetId)),
+    title: listText(data.title),
+    status,
+    student: person(data.student, 'studentId'),
+    teacher: person(data.teacher, 'teacherId'),
+    savedAt: listText(data.savedAt) || listText(data.lastWorkedAt),
+    canView: data.canView === true,
+    canResume: data.canResume === true,
+  }
+}
+
+/**
+ * 최근 저장한 학습지 목록(최근 작업 순). 임시 저장은 내가 올린 것만, 첨삭 완료는 같은 기관 전체가 온다.
+ * page는 0부터, size는 1~100.
+ */
+export async function getRecentWorksheets(params: { page: number; size: number }, signal?: AbortSignal): Promise<CorrectionPage> {
+  const data = listRecord(
+    await request({ method: 'get', url: '/api/v1/worksheets/recent', params, headers: authHeader(), signal }, '첨삭 이력을 불러오지 못했어요.'),
+  )
+  if (!Array.isArray(data.items)) throw invalidList()
+  const page = listCount(data.page), totalPages = listCount(data.totalPages)
+  return {
+    items: data.items.map(toCorrection).filter((item): item is Correction => item !== null),
+    total: listCount(data.total),
+    page,
+    totalPages,
+    hasNext: typeof data.hasNext === 'boolean' ? data.hasNext : page + 1 < totalPages,
+  }
+}
+
+const ALL_PAGE_SIZE = 100
+const ALL_PAGE_LIMIT = 50
+
+/** 첨삭 이력 화면용: 저장한 학습지를 모든 페이지에 걸쳐 받는다. 검색·필터는 화면에서 한다. */
+export async function getAllRecentWorksheets(signal?: AbortSignal): Promise<Correction[]> {
+  const items: Correction[] = []
+  for (let page = 0; page < ALL_PAGE_LIMIT; page += 1) {
+    const result = await getRecentWorksheets({ page, size: ALL_PAGE_SIZE }, signal)
+    items.push(...result.items)
+    if (!result.hasNext) break
+  }
+  // 페이지를 받는 사이에 순서가 바뀌면 같은 학습지가 두 번 올 수 있다.
+  return [...new Map(items.map(item => [item.id, item])).values()]
 }
