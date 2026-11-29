@@ -570,6 +570,7 @@ export default function CorrectionReviewPage() {
                 }}
                 onDeleteComment={removeComment}
                 focusSignal={commentFocus}
+                content={draftText}
                 onContentChange={setDraftText}
                 readOnly={readOnly}
                 busy={commentBusy}

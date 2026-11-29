@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import type { TeacherComment } from '../../../apis/review'
 import chevronIcon from '../../../assets/design-system/icon-chevron-down.svg'
 import correctionIcon from '../../../assets/design-system/icon-correction.svg'
@@ -26,8 +26,9 @@ export type ManualCommentPanelProps = {
   onDeleteComment: (comment: TeacherComment) => void
   busy: boolean
   error: string
-  /** 입력 중인 수정 제안. 사진 위 선에 실시간으로 미리 보여준다. */
-  onContentChange?: (content: string) => void
+  /** 입력 중인 수정 제안. 부모가 들고 있어 탭을 오가도 남고, 사진 위 선에 실시간으로 미리 보여준다. */
+  content: string
+  onContentChange: (content: string) => void
   /** 값이 바뀔 때마다 수정 제안 입력칸에 커서를 둔다(사진에서 선을 긋거나 옮긴 직후). */
   focusSignal?: number
   /** 최종 저장한 학습지면 추가 폼과 삭제 버튼을 숨기고 저장된 목록만 보여준다. */
@@ -51,13 +52,9 @@ export default function ManualCommentPanel({
   error,
   readOnly = false,
   focusSignal = 0,
-  onContentChange,
+  content,
+  onContentChange: setContent,
 }: ManualCommentPanelProps) {
-  const [content, setLocalContent] = useState('')
-  const setContent = (next: string) => {
-    setLocalContent(next)
-    onContentChange?.(next)
-  }
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     if (focusSignal) textareaRef.current?.focus()
