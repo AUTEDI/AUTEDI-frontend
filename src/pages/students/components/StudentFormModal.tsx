@@ -2,18 +2,18 @@ import { useId, useRef, useState } from 'react'
 import { createStudent, getDuplicateStudentCandidates, updateStudent } from '../../../apis/students'
 import ActionButton from '../../../components/common/ActionButton'
 import Modal from '../../../components/common/Modal'
-import Select, { type SelectOption } from '../../../components/common/Select'
+import Select from '../../../components/common/Select'
 import TextField from '../../../components/common/TextField'
+import useAcademySettings from '../../../hooks/useAcademySettings'
+import type { AcademySettings } from '../../../types/academy'
 import type { DuplicateStudentCandidate, Student, StudentDraft } from '../../../types/student'
 import { formatStudentGrade } from '../studentFilters'
-import { toStudentCreateRequest, validateStudentDraft, type StudentFormErrors } from '../studentRegistration'
+import { toStudentCreateRequest, toStudentDraft, toStudentUpdateRequest, validateStudentDraft, type StudentFormErrors } from '../studentRegistration'
 
 type StudentFormModalProps = {
   onClose: () => void
   onCreate: (student: Student) => void
   onUseExisting: (student: DuplicateStudentCandidate) => void
-  gradeOptions: readonly SelectOption[]
-  classOptions: readonly SelectOption[]
   studentToEdit?: Student
 }
 
@@ -21,7 +21,20 @@ function FieldLabel({ children, required = false }: { children: string; required
   return <p aria-hidden="true" className="text-label2-semibold text-text-neutral-default">{children}{required && <span className="text-text-brand-strong">*</span>}</p>
 }
 
-export default function StudentFormModal({ onClose, onCreate, onUseExisting, gradeOptions, classOptions, studentToEdit }: StudentFormModalProps) {
+export default function StudentFormModal(props: StudentFormModalProps) {
+  const headingId = useId()
+  const { data, error, isLoading, reload } = useAcademySettings()
+  if (!data || error) return <Modal open onClose={props.onClose} labelledBy={headingId} title={props.studentToEdit ? '학생 정보 수정' : '학생 등록'}>
+    <div className="flex flex-col items-start gap-ds-16 px-ds-48 pb-ds-48">
+      <p role={error ? 'alert' : 'status'} className="text-body2-regular text-text-neutral-subtle">{error || '학년·반 목록을 불러오는 중이에요.'}</p>
+      {error && <ActionButton variant="secondary" disabled={isLoading} onClick={reload}>다시 불러오기</ActionButton>}
+      <ActionButton variant="secondary" onClick={props.onClose}>취소</ActionButton>
+    </div>
+  </Modal>
+  return <StudentFormContent {...props} settings={data} />
+}
+
+function StudentFormContent({ onClose, onCreate, onUseExisting, settings, studentToEdit }: StudentFormModalProps & { settings: AcademySettings }) {
   const headingId = useId()
   const nameRef = useRef<HTMLInputElement>(null)
   const gradeRef = useRef<HTMLButtonElement>(null)
@@ -29,7 +42,10 @@ export default function StudentFormModal({ onClose, onCreate, onUseExisting, gra
   const studentPhoneRef = useRef<HTMLInputElement>(null)
   const guardianPhoneRef = useRef<HTMLInputElement>(null)
   const busy = useRef(false)
-  const [draft, setDraft] = useState<StudentDraft>(() => studentToEdit ? { name: studentToEdit.name, grade: studentToEdit.grade, className: studentToEdit.className, studentPhone: studentToEdit.studentPhone, guardianPhone: studentToEdit.guardianPhone } : { name: '', grade: '', className: '', studentPhone: '', guardianPhone: '' })
+  const [draft, setDraft] = useState<StudentDraft>(() => toStudentDraft(studentToEdit, settings))
+  const [original] = useState(draft)
+  const gradeOptions = settings.grades.filter(grade => grade.enabled || String(grade.id) === original.gradeId).map(grade => ({ value: String(grade.id), label: formatStudentGrade(grade.name), disabled: !grade.enabled }))
+  const classOptions = settings.classes.map(item => ({ value: String(item.id), label: item.name }))
   const [errors, setErrors] = useState<StudentFormErrors>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [serverError, setServerError] = useState('')
@@ -46,9 +62,9 @@ export default function StudentFormModal({ onClose, onCreate, onUseExisting, gra
     if (busy.current) return
     const invalid = validateStudentDraft(draft)
     setErrors(invalid)
-    const firstInvalid = (['name', 'grade', 'className', 'studentPhone', 'guardianPhone'] as const).find(field => invalid[field])
+    const firstInvalid = (['name', 'gradeId', 'classId', 'studentPhone', 'guardianPhone'] as const).find(field => invalid[field])
     if (firstInvalid) {
-      const refs = { name: nameRef, grade: gradeRef, className: classRef, studentPhone: studentPhoneRef, guardianPhone: guardianPhoneRef }
+      const refs = { name: nameRef, gradeId: gradeRef, classId: classRef, studentPhone: studentPhoneRef, guardianPhone: guardianPhoneRef }
       refs[firstInvalid].current?.focus()
       return
     }
@@ -56,9 +72,7 @@ export default function StudentFormModal({ onClose, onCreate, onUseExisting, gra
     setIsSubmitting(true)
     setServerError('')
     try {
-      const student = studentToEdit ? await updateStudent(studentToEdit.id, {
-        grade: draft.grade.trim(), className: draft.className.trim(), studentPhone: draft.studentPhone.trim(), guardianPhone: draft.guardianPhone.trim(),
-      }) : await createStudent(toStudentCreateRequest(draft, confirmDuplicate))
+      const student = studentToEdit ? await updateStudent(studentToEdit.id, toStudentUpdateRequest(draft, original)) : await createStudent(toStudentCreateRequest(draft, confirmDuplicate))
       onCreate(student)
     } catch (error) {
       const candidates = getDuplicateStudentCandidates(error)
@@ -81,13 +95,13 @@ export default function StudentFormModal({ onClose, onCreate, onUseExisting, gra
           <div className="grid grid-cols-2 gap-ds-16">
             <div className="flex min-w-0 flex-col gap-ds-8">
               <FieldLabel required>학년</FieldLabel>
-              <Select ref={gradeRef} disabled={isSubmitting} label="학년 선택" aria-required="true" aria-invalid={Boolean(errors.grade)} aria-describedby={errors.grade ? `${headingId}-grade-error` : undefined} variant="filter" placeholder="학년 선택" options={gradeOptions} value={draft.grade} onValueChange={grade => update('grade', grade)} className={`min-w-full [&>button]:px-ds-12 ${errors.grade ? '[&>button]:border-border-accent-error' : ''}`} />
-              {errors.grade && <p id={`${headingId}-grade-error`} role="alert" className="text-caption text-text-accent-red">{errors.grade}</p>}
+              <Select ref={gradeRef} disabled={isSubmitting} label="학년 선택" aria-required="true" aria-invalid={Boolean(errors.gradeId)} aria-describedby={errors.gradeId ? `${headingId}-grade-error` : undefined} variant="filter" placeholder="학년 선택" emptyMessage="사용 중인 학년이 없어요. 학원 설정을 확인해주세요." options={gradeOptions} value={draft.gradeId} onValueChange={grade => update('gradeId', grade)} className={`min-w-full [&>button]:px-ds-12 ${errors.gradeId ? '[&>button]:border-border-accent-error' : ''}`} />
+              {errors.gradeId && <p id={`${headingId}-grade-error`} role="alert" className="text-caption text-text-accent-red">{errors.gradeId}</p>}
             </div>
             <div className="flex min-w-0 flex-col gap-ds-8">
               <FieldLabel>반</FieldLabel>
-              <Select ref={classRef} disabled={isSubmitting} label="반 선택" aria-invalid={Boolean(errors.className)} aria-describedby={errors.className ? `${headingId}-class-error` : undefined} variant="filter" placeholder="반 선택" options={[{ value: '', label: '반 미배정' }, ...classOptions]} value={draft.className} onValueChange={value => update('className', value)} className={`min-w-full [&>button]:px-ds-12 ${errors.className ? '[&>button]:border-border-accent-error' : ''}`} />
-              {errors.className && <p id={`${headingId}-class-error`} role="alert" className="text-caption text-text-accent-red">{errors.className}</p>}
+              <Select ref={classRef} disabled={isSubmitting} label="반 선택" aria-invalid={Boolean(errors.classId)} aria-describedby={errors.classId ? `${headingId}-class-error` : undefined} variant="filter" placeholder="반 선택" options={[{ value: '', label: '반 미배정' }, ...classOptions]} value={draft.classId} onValueChange={value => update('classId', value)} className={`min-w-full [&>button]:px-ds-12 ${errors.classId ? '[&>button]:border-border-accent-error' : ''}`} />
+              {errors.classId && <p id={`${headingId}-class-error`} role="alert" className="text-caption text-text-accent-red">{errors.classId}</p>}
             </div>
           </div>
           <div className="grid grid-cols-2 gap-ds-16">

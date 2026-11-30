@@ -11,6 +11,12 @@ function optionalText(value: unknown): string {
   return value
 }
 
+function optionalId(value: unknown): number | null {
+  if (value == null) return null
+  if (!Number.isSafeInteger(value) || (value as number) <= 0) throw new ApiError('학생 정보의 응답 형식을 확인할 수 없어요.')
+  return value as number
+}
+
 function parseStudent(value: unknown): Student {
   const data = record(value)
   if (!data || !Number.isSafeInteger(data.studentId) || (data.studentId as number) <= 0
@@ -20,6 +26,7 @@ function parseStudent(value: unknown): Student {
   return {
     id: String(data.studentId), name: data.name, grade: data.grade,
     className: optionalText(data.className),
+    gradeId: optionalId(data.gradeId), classId: optionalId(data.classId),
     studentPhone: optionalText(data.studentPhone), guardianPhone: optionalText(data.guardianPhone),
   }
 }
