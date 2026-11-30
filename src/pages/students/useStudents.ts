@@ -3,12 +3,14 @@ import { getStudents } from '../../apis/students'
 import { useAuthStore } from '../../stores/useAuthStore'
 import type { AuthUser } from '../../types/auth'
 import type { Student, StudentList, StudentSearchParams } from '../../types/student'
-import { formatStudentGrade, studentGradeOptions, toStudentSearchParams, type StudentFilters } from './studentFilters'
+import { formatStudentGrade, toStudentSearchParams, type StudentFilters } from './studentFilters'
 import { studentListCache } from './studentListCache'
+import useAcademySettings from '../../hooks/useAcademySettings'
 
 type Resource = { owner: AuthUser | null; key: string; query: string; list?: StudentList; error?: string }
 
 export default function useStudents(filters: StudentFilters) {
+  const settings = useAcademySettings()
   const user = useAuthStore(state => state.user)
   const [revision, setRevision] = useState(0)
   const queryKey = JSON.stringify(toStudentSearchParams(filters))
@@ -87,11 +89,13 @@ export default function useStudents(filters: StudentFilters) {
 
   const grades = [...new Set([...(known.owner === user ? known.grades : []), ...(list?.items.map(student => student.grade) ?? [])])]
   const classes = [...new Set([...(known.owner === user ? known.classes : []), ...(list?.items.map(student => student.className).filter(Boolean) ?? [])])]
-  const gradeOptions = [...studentGradeOptions, ...grades.filter(grade => !studentGradeOptions.some(option => option.value === grade)).map(grade => ({ value: grade, label: formatStudentGrade(grade) }))]
-  const classOptions = classes.sort((a, b) => a.localeCompare(b, 'ko')).map(className => ({ value: className, label: className }))
+  const configuredGrades = settings.data?.grades.filter(grade => grade.enabled).map(grade => grade.name) ?? []
+  const gradeOptions = [...new Set([...configuredGrades, ...grades])].map(grade => ({ value: grade, label: formatStudentGrade(grade) }))
+  const classOptions = [...new Set([...(settings.data?.classes.map(item => item.name) ?? []), ...classes])].sort((a, b) => a.localeCompare(b, 'ko')).map(className => ({ value: className, label: className }))
 
   return {
     list, error, isLoading: !settled && !list, isRefreshing, canLoadMore, gradeOptions, classOptions,
+    optionsError: settings.error, reloadOptions: settings.reload,
     isLoadingMore: more.key === requestKey && more.busy,
     moreError: more.key === requestKey ? more.error : '',
     loadMore, reload: () => setRevision(previous => previous + 1),

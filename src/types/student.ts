@@ -3,16 +3,18 @@ export type Student = {
   name: string
   grade: string
   className: string
+  gradeId: number | null
+  classId: number | null
   studentPhone: string
   guardianPhone: string
 }
 
-export type StudentDraft = Omit<Student, 'id'>
+export type StudentDraft = { name: string; gradeId: string; classId: string; studentPhone: string; guardianPhone: string }
 
 export type StudentCreateRequest = {
   name: string
-  grade: string
-  className?: string
+  gradeId: number
+  classId?: number
   studentPhone: string
   guardianPhone: string
   confirmDuplicate: boolean
@@ -38,7 +40,7 @@ export type StudentList = {
 
 export type DuplicateStudentCandidate = Pick<Student, 'id' | 'name' | 'grade' | 'className'>
 
-export type StudentUpdateRequest = Pick<StudentDraft, 'grade' | 'className' | 'studentPhone' | 'guardianPhone'>
+export type StudentUpdateRequest = { gradeId?: number; classId?: number | null; studentPhone?: string; guardianPhone?: string }
 export type StudentMemo = { id: string; content: string; authorName: string; createdAt: string; canDelete: boolean }
 export type StudentPage<T> = { items: T[]; total: number; page: number; size: number; totalPages: number; hasNext: boolean }
 export type StudentWorksheet = {

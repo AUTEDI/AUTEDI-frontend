@@ -17,7 +17,7 @@ export default function StudentsPage() {
   const [registerOpen, setRegisterOpen] = useState(false)
   const [notice, setNotice] = useState('')
   const [filterVersion, setFilterVersion] = useState(0)
-  const { list, error, isLoading, isRefreshing, canLoadMore, gradeOptions, classOptions, isLoadingMore, moreError, loadMore, reload, invalidate } = useStudents(filters)
+  const { list, error, isLoading, isRefreshing, canLoadMore, gradeOptions, classOptions, optionsError, reloadOptions, isLoadingMore, moreError, loadMore, reload, invalidate } = useStudents(filters)
 
   function showStudent(name: string) {
     setSearchInput(name)
@@ -60,6 +60,7 @@ export default function StudentsPage() {
         classOptions={classOptions}
         onRegister={() => { setNotice(''); setRegisterOpen(true) }}
       />
+      {optionsError && <div className="flex flex-wrap items-center gap-ds-12"><p role="alert" className="text-label2-medium text-text-accent-red">{optionsError}</p><ActionButton variant="secondary" onClick={reloadOptions}>학년·반 다시 불러오기</ActionButton></div>}
       {notice && <p role="status" className="text-label2-medium text-text-brand-strong">{notice}</p>}
       <section aria-label="학생 조회 결과" aria-busy={isLoading || isRefreshing || isLoadingMore}>
         {isLoading ? (
@@ -91,7 +92,6 @@ export default function StudentsPage() {
       {registerOpen && <StudentFormModal
         onClose={() => setRegisterOpen(false)} onCreate={registered}
         onUseExisting={student => navigate(`/students/${student.id}`)}
-        gradeOptions={gradeOptions} classOptions={classOptions}
       />}
     </div>
   )
