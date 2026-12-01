@@ -19,6 +19,7 @@ import TeacherWorksheets from './pages/teachers/TeacherWorksheets'
 import TeacherSavedWorksheetPage from './pages/teachers/TeacherSavedWorksheetPage'
 import { useAuthStore } from './stores/useAuthStore'
 import AccountSettingsPage from './pages/account/AccountSettingsPage'
+import AcademySettingsPage from './pages/academy/AcademySettingsPage'
 
 const StudentGrowthPage = lazy(() => import('./pages/students/detail/StudentGrowthPage'))
 
@@ -34,6 +35,7 @@ function App() {
       <Route element={isAuthenticated ? <AppLayout /> : <Navigate to="/" replace />}>
         <Route path="main" element={<HomePage />} />
         <Route path="account" element={<AccountSettingsPage />} />
+        <Route path="academy" element={<AcademySettingsPage />} />
         <Route path="corrections/review/:worksheetId" element={<CorrectionReviewPage />} />
         <Route path="corrections/*" element={<CorrectionUploadPage />} />
         <Route path="correction-history" element={<CorrectionHistoryPage />} />
