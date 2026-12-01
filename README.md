@@ -103,3 +103,6 @@ PR 전에 `npm run lint`, `npm run build`가 통과해야 합니다.
 - Vercel이 제공하는 `VITE_VERCEL_GIT_COMMIT_REF`로 배포 브랜치를 확인합니다. Vercel의 **Automatically expose System Environment Variables** 설정이 켜져 있어야 하며, 브랜치 값이 없으면 수집하지 않습니다. 이 변수를 직접 `main`으로 고정하지 않습니다.
 - 수집하려면 `VITE_AMPLITUDE_API_KEY`가 필요합니다. 수집 브랜치는 `VITE_AMPLITUDE_ENABLED_BRANCHES=main`으로 설정할 수 있고, 쉼표로 여러 브랜치를 지정할 수 있습니다. 미설정 시 `main`, 빈 값이면 전체 비활성화입니다.
 - 이벤트의 `git_branch` 속성에 배포 브랜치가 기록됩니다. 환경변수 변경은 재배포 후 적용되며, 이 변경이 배포되기 전에 열어둔 탭에는 기존 코드가 남아 있을 수 있습니다.
+- 로그인 계정은 서버의 고유 ID를 사용한 `autedi-user-{userId}`로 식별합니다. 프로필의 `display_name`에는 `학원명 | 이름`, `academy_name`과 `name`에는 각각 학원명·사용자명을 기록합니다.
+- Amplitude의 **Users → User Profiles**에서 사용자 ID 또는 사용자 속성으로 검색하고, **User Details**에서 `display_name`을 고정하면 계정을 쉽게 확인할 수 있습니다. 이름·학원명이 바뀌어도 사용자 ID는 유지됩니다.
+- Zustand의 로그인 복원·계정 정보 변경을 프로필에 반영하며, 로그아웃·계정 전환 시 SDK 사용자와 기기 식별자를 초기화합니다. 비밀번호·토큰·이메일은 이 프로필 매핑에 포함하지 않습니다.
