@@ -20,6 +20,7 @@ import TeacherSavedWorksheetPage from './pages/teachers/TeacherSavedWorksheetPag
 import { useAuthStore } from './stores/useAuthStore'
 import AccountSettingsPage from './pages/account/AccountSettingsPage'
 import AcademySettingsPage from './pages/academy/AcademySettingsPage'
+import SignupPage from './pages/signup/SignupPage'
 
 const StudentGrowthPage = lazy(() => import('./pages/students/detail/StudentGrowthPage'))
 
@@ -30,6 +31,7 @@ function App() {
     <Routes>
       <Route path="/" element={isAuthenticated ? <Navigate to="/main" replace /> : <LoginPage />} />
       <Route path="login" element={<Navigate to="/" replace />} />
+      <Route path="signup" element={isAuthenticated ? <Navigate to="/main" replace /> : <SignupPage />} />
       {/* 휴대폰이 QR을 찍고 들어오는 화면. 로그인 전에도 열려야 한다. */}
       <Route path="qr-login" element={<QrLoginPage />} />
       <Route element={isAuthenticated ? <AppLayout /> : <Navigate to="/" replace />}>

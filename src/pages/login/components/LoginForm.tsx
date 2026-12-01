@@ -20,7 +20,7 @@ export default function LoginForm() {
   const passwordRef = useRef<HTMLInputElement>(null)
   const submittingRef = useRef(false)
   const setSession = useAuthStore(state => state.setSession)
-  const [email, setEmail] = useState(readRememberedEmail)
+  const [email, setEmail] = useState(() => location.state?.signupCompleted === true && typeof location.state?.signupEmail === 'string' ? location.state.signupEmail : readRememberedEmail())
   const [password, setPassword] = useState('')
   const [rememberEmail, setRememberEmail] = useState(true)
   const [errors, setErrors] = useState<FieldErrors>({})
@@ -63,6 +63,7 @@ export default function LoginForm() {
       <header className="flex flex-col gap-ds-8">
         <h1 id="login-heading" className="text-h1 text-text-neutral-default">로그인</h1>
         <p className="text-body1-regular text-text-neutral-muted">AUTEDI에 오신 것을 환영합니다</p>
+        {location.state?.signupCompleted === true && <p role="status" className="text-body2-regular text-text-brand-strong">회원가입이 완료되었어요. 가입한 이메일로 로그인해주세요.</p>}
         {location.state?.passwordChanged === true && <p role="status" className="text-body2-regular text-text-brand-strong">비밀번호가 변경되었어요. 새 비밀번호로 다시 로그인해주세요.</p>}
         {location.state?.passwordChanged === true && typeof location.state?.accountSaveError === 'string' && <p role="alert" className="text-body2-regular text-text-accent-red">{location.state.accountSaveError}</p>}
       </header>
