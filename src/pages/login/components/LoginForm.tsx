@@ -1,5 +1,5 @@
 import { useRef, useState, type SubmitEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { login } from '../../../apis/auth'
 import ActionButton from '../../../components/common/ActionButton'
 import TextField from '../../../components/common/TextField'
@@ -15,6 +15,7 @@ const fieldClasses = '[&_input]:font-medium [&>div]:rounded-ds-small [&>div:focu
 
 export default function LoginForm() {
   const navigate = useNavigate()
+  const location = useLocation()
   const emailRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
   const submittingRef = useRef(false)
@@ -62,6 +63,8 @@ export default function LoginForm() {
       <header className="flex flex-col gap-ds-8">
         <h1 id="login-heading" className="text-h1 text-text-neutral-default">로그인</h1>
         <p className="text-body1-regular text-text-neutral-muted">AUTEDI에 오신 것을 환영합니다</p>
+        {location.state?.passwordChanged === true && <p role="status" className="text-body2-regular text-text-brand-strong">비밀번호가 변경되었어요. 새 비밀번호로 다시 로그인해주세요.</p>}
+        {location.state?.passwordChanged === true && typeof location.state?.accountSaveError === 'string' && <p role="alert" className="text-body2-regular text-text-accent-red">{location.state.accountSaveError}</p>}
       </header>
 
       <form noValidate aria-labelledby="login-heading" aria-busy={isSubmitting} onSubmit={handleSubmit} className="flex flex-col gap-ds-48">
