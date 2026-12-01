@@ -75,7 +75,7 @@ export default function GNB({
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
       }}>
         <button ref={triggerRef} type="button" disabled={!user} aria-label={`${academy} | ${name} 계정 메뉴`} aria-haspopup="dialog" aria-expanded={isOpen} aria-controls={isOpen ? menuId : undefined} onClick={() => setOpen(value => !value)} className="flex min-w-0 max-w-full cursor-pointer items-center gap-ds-8 rounded-[4px] text-text-neutral-subtle focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-border-brand-focus disabled:cursor-default">
-          <span aria-hidden="true" className="flex size-ds-24 shrink-0 items-center justify-center overflow-clip rounded-ds-full bg-ds-gray-200 text-caption text-ds-gray-800">
+          <span aria-hidden="true" className="flex size-ds-24 shrink-0 items-center justify-center overflow-clip rounded-ds-full bg-icon-brand-weak text-caption text-icon-brand-strong">
             {firstCharacter(name)}
           </span>
           <span className="flex min-w-0 items-center gap-ds-4 text-label2-medium">
