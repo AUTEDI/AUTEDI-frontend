@@ -96,3 +96,10 @@ PR 전에 `npm run lint`, `npm run build`가 통과해야 합니다.
 ## 배포
 
 `main`에 병합되면 Vercel이 자동 배포하고, PR마다 미리보기 주소가 만들어집니다.
+
+## Amplitude 수집 범위
+
+- 기본적으로 `main` 배포에서만 이벤트를 수집합니다. `develop`과 작업 브랜치, 로컬 개발에서는 SDK를 초기화하거나 이벤트를 전송하지 않습니다.
+- Vercel이 제공하는 `VITE_VERCEL_GIT_COMMIT_REF`로 배포 브랜치를 확인합니다. Vercel의 **Automatically expose System Environment Variables** 설정이 켜져 있어야 하며, 브랜치 값이 없으면 수집하지 않습니다. 이 변수를 직접 `main`으로 고정하지 않습니다.
+- 수집하려면 `VITE_AMPLITUDE_API_KEY`가 필요합니다. 수집 브랜치는 `VITE_AMPLITUDE_ENABLED_BRANCHES=main`으로 설정할 수 있고, 쉼표로 여러 브랜치를 지정할 수 있습니다. 미설정 시 `main`, 빈 값이면 전체 비활성화입니다.
+- 이벤트의 `git_branch` 속성에 배포 브랜치가 기록됩니다. 환경변수 변경은 재배포 후 적용되며, 이 변경이 배포되기 전에 열어둔 탭에는 기존 코드가 남아 있을 수 있습니다.
