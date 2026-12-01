@@ -102,6 +102,12 @@
 }
 
 @layer base {
+  html,
+  body {
+    background-color: var(--background-neutral-default);
+    overscroll-behavior: none;
+  }
+
   body {
     font-family: var(--font-family);
   }
