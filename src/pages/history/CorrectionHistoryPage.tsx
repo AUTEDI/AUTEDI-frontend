@@ -16,7 +16,7 @@ export default function CorrectionHistoryPage() {
   const filteredItems = filterCorrectionHistory(items, filters)
 
   return (
-    <div className="flex min-w-0 flex-col gap-ds-40 pt-ds-40 pr-[120px] pb-ds-48 pl-ds-48">
+    <div className="flex min-w-0 flex-col gap-ds-40 pt-ds-40 pr-[calc(clamp(90px,8.333vw,150px)+var(--spacing-48))] pb-ds-48 pl-ds-48 max-lg:px-ds-48 max-sm:px-ds-24">
       <div className="flex flex-wrap items-center gap-ds-12">
         <h1 className="text-h1 text-text-neutral-default">첨삭 이력</h1>
         {data && <span className="text-body1-medium text-text-neutral-muted">전체 {data.length}건</span>}
