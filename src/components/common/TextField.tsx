@@ -101,7 +101,7 @@ export default function TextField({
       <div
         data-state={resolvedState}
         className={[
-          'flex h-[42px] items-center gap-ds-10 rounded-ds-medium border border-solid px-ds-12 py-ds-10',
+          'flex h-[clamp(36px,2.9167vw,52.5px)] items-center gap-ds-10 rounded-ds-medium border border-solid px-ds-12 py-ds-10',
           stateClasses[resolvedState],
           isDisabled ? 'cursor-not-allowed' : '',
         ].join(' ')}

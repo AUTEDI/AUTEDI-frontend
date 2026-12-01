@@ -133,3 +133,41 @@
     display: none;
   }
 }
+
+/*
+ * 화면 크기 대응: 디자인 기준 1440px 폭에서 원래 값과 같고, 폭에 비례해 늘고 준다(값 ÷ 1440 × 100vw).
+ * 간격은 0.75배~1.25배, 글자·줄 높이는 0.875배~1.2배 안에서만 움직인다. 12px 글자는 더 작아지지 않는다.
+ * 원시 토큰(--unit-*, --font-size-*, --line-height-*)만 덮어쓰므로 그 위의 의미 토큰과 Tailwind 클래스가 모두 따라온다.
+ * px로 직접 쓴 값(h-[652px] 등)은 따라오지 않으니, 비율이 필요하면 같은 방식의 clamp()로 쓴다.
+ */
+:root {
+  --unit-4: clamp(3px, 0.2778vw, 5px);
+  --unit-8: clamp(6px, 0.5556vw, 10px);
+  --unit-10: clamp(7.5px, 0.6944vw, 12.5px);
+  --unit-12: clamp(9px, 0.8333vw, 15px);
+  --unit-16: clamp(12px, 1.1111vw, 20px);
+  --unit-20: clamp(15px, 1.3889vw, 25px);
+  --unit-24: clamp(18px, 1.6667vw, 30px);
+  --unit-32: clamp(24px, 2.2222vw, 40px);
+  --unit-36: clamp(27px, 2.5vw, 45px);
+  --unit-40: clamp(30px, 2.7778vw, 50px);
+  --unit-48: clamp(36px, 3.3333vw, 60px);
+  --unit-60: clamp(45px, 4.1667vw, 75px);
+  --unit-72: clamp(54px, 5vw, 90px);
+  --unit-200: clamp(150px, 13.8889vw, 250px);
+  --font-size-12: clamp(12px, 0.8333vw, 14.4px);
+  --font-size-14: clamp(12.25px, 0.9722vw, 16.8px);
+  --font-size-16: clamp(14px, 1.1111vw, 19.2px);
+  --font-size-20: clamp(17.5px, 1.3889vw, 24px);
+  --font-size-24: clamp(21px, 1.6667vw, 28.8px);
+  --font-size-32: clamp(28px, 2.2222vw, 38.4px);
+  --line-height-16: clamp(16px, 1.1111vw, 19.2px);
+  --line-height-18: clamp(16px, 1.25vw, 21.6px);
+  --line-height-20: clamp(17.5px, 1.3889vw, 24px);
+  --line-height-22: clamp(19.25px, 1.5278vw, 26.4px);
+  --line-height-24: clamp(21px, 1.6667vw, 28.8px);
+  --line-height-26: clamp(22.75px, 1.8056vw, 31.2px);
+  --line-height-28: clamp(24.5px, 1.9444vw, 33.6px);
+  --line-height-32: clamp(28px, 2.2222vw, 38.4px);
+  --line-height-42: clamp(36.75px, 2.9167vw, 50.4px);
+}

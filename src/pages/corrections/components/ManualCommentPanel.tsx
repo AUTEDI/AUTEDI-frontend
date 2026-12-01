@@ -97,8 +97,9 @@ export default function ManualCommentPanel({
                         </span>
                       ),
                     }))}
-                    // 도구가 꺼져 있어도 기본 도구인 밑줄을 보여준다. 고르면 그 도구가 켜진다.
-                    value={tool ?? 'UNDERLINE'}
+                    // 도구가 꺼져 있으면(기본 커서) '선택하기'를 보여준다. 고르면 그 도구가 켜진다.
+                    value={tool ?? ''}
+                    placeholder="선택하기"
                     onValueChange={(value) => onToolChange(value as CommentTool)}
                   />
                 </div>

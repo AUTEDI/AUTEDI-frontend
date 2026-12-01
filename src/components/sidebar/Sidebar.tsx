@@ -16,6 +16,9 @@ export type SidebarProps = Omit<ComponentPropsWithRef<'aside'>, 'children'> & {
 const focusClasses = 'rounded-ds-small focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-border-brand-focus'
 const labelTransitionClasses = 'pointer-events-none absolute inset-y-0 left-ds-32 flex items-center whitespace-nowrap transition-opacity duration-200 ease-out motion-reduce:transition-none'
 
+// 로고 아이콘(28px)은 크기가 고정이라, 화면 폭에 따라 줄어드는 간격(left-ds-32) 대신 고정 위치에 글자를 둔다.
+const logoLabelClasses = labelTransitionClasses.replace('left-ds-32', 'left-[32px]')
+
 export default function Sidebar({
   items = sidebarItems,
   collapsed,
@@ -48,10 +51,14 @@ export default function Sidebar({
         className,
       ].join(' ')}
     >
-      <div className={`flex h-ds-60 shrink-0 items-center ${isCollapsed ? 'px-[22px]' : 'px-ds-24'}`}>
+      {/*
+        접힘·펼침과 상관없이 왼쪽 여백만 같게 두어 아래 토글·메뉴 아이콘과 같은 선에 선다(상태마다 여백이 달라 움찔거렸다).
+        오른쪽 여백은 두지 않는다. 접힌 폭(72px)에서 양쪽 24px을 빼면 로고(28px)보다 좁아져 로고가 줄어들거나 잘린다.
+      */}
+      <div className="flex h-ds-60 shrink-0 items-center pl-ds-24">
         <Link to={logoTo} aria-label="AUTEDI 홈으로 이동" title={isCollapsed ? 'AUTEDI' : undefined} className={`relative inline-flex w-full min-w-0 items-center overflow-hidden hover:opacity-80 ${focusClasses}`}>
-          <img src={logo} alt="" width="28" height="28" className="shrink-0" />
-          <span aria-hidden="true" className={`font-brand text-[22px] leading-[1.5] font-extrabold text-text-brand-strong ${labelTransitionClasses} ${isCollapsed ? 'opacity-0' : 'opacity-100'}`}>AUTEDI</span>
+          <img src={logo} alt="" width="28" height="28" className="size-[28px] max-w-none shrink-0" />
+          <span aria-hidden="true" className={`font-brand text-[22px] leading-[1.5] font-extrabold text-text-brand-strong ${logoLabelClasses} ${isCollapsed ? 'opacity-0' : 'opacity-100'}`}>AUTEDI</span>
         </Link>
       </div>
       <div className="flex min-h-0 flex-1 flex-col px-ds-24 py-ds-16">

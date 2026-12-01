@@ -61,7 +61,7 @@ export default function StudentSearchField({ label, value, onValueChange, error 
   const showList = open && keyword.length > 0 && keyword !== value?.name
 
   return (
-    <div className="relative flex w-[240px] max-w-full flex-col gap-ds-4">
+    <div className="relative flex w-full flex-col gap-ds-4">
       <label htmlFor={id} className="sr-only">{label}</label>
       <div
         className={`flex h-ds-40 items-center gap-ds-8 rounded-ds-small border border-solid bg-background-neutral-default px-ds-12 ${

@@ -11,6 +11,7 @@ import { rememberUploadedFiles } from './pageImages'
 import SegmentedControl from '../../components/common/SegmentedControl'
 import TextField from '../../components/common/TextField'
 import CorrectionLayout from './components/CorrectionLayout'
+import { FIELD_LABEL_WIDTH_CLASS, FIELD_SLOT_CLASS, SIDE_PANEL_WIDTH_CLASS, WORKSPACE_HEIGHT_CLASS } from './components/correctionSizes'
 import FileDropzone from './components/FileDropzone'
 import FilePreviewPanel, { type PreviewPage } from './components/FilePreviewPanel'
 import GenerationProgress, { type GenerationJob } from './components/GenerationProgress'
@@ -254,7 +255,7 @@ export default function CorrectionUploadPage() {
 
   return (
     <CorrectionLayout step={generating ? 3 : reviewing ? 2 : 1}>
-      <div className="flex h-[652px] gap-ds-24">
+      <div className={`flex gap-ds-24 ${WORKSPACE_HEIGHT_CLASS}`}>
         {generating ? (
           <GenerationProgress
             // 생성 요청이 접수되면 새 작업을 따라가도록 다시 그린다.
@@ -300,39 +301,43 @@ export default function CorrectionUploadPage() {
           <FileDropzone className="min-w-px flex-1" onFilesSelected={addFiles} onQrUploadClick={() => setQrOpen(true)} />
         )}
 
-        <aside aria-label="첨삭 설정" hidden={!!generating} className="flex w-[400px] shrink-0 flex-col px-ds-24 pt-ds-24">
+        <aside aria-label="첨삭 설정" hidden={!!generating} className={`flex shrink-0 flex-col pl-ds-24 pt-ds-24 ${SIDE_PANEL_WIDTH_CLASS}`}>
           {/* 설정 내용만 스크롤되고, 취소·확인은 패널 맨 아래(왼쪽 사진 영역과 같은 높이)에 붙는다. */}
           <div className="flex min-h-0 flex-1 flex-col gap-ds-48 overflow-y-auto">
             <section className="flex flex-col gap-ds-24">
               <div className="flex flex-col gap-ds-4">
                 <h2 className="text-h3 text-text-neutral-default">파일 설정</h2>
-                <p className="text-body2-regular text-text-neutral-muted">파일의 제목과 저장할 학생을 선택하세요.</p>
               </div>
               <div className="flex flex-col gap-ds-16">
                 <div className="flex items-start gap-ds-8">
-                  <span aria-hidden="true" className="flex h-[42px] w-[100px] shrink-0 items-center text-label2-semibold text-text-neutral-muted">
+                  <span aria-hidden="true" className={`flex h-[clamp(36px,2.9167vw,52.5px)] shrink-0 items-center text-label2-semibold text-text-neutral-muted ${FIELD_LABEL_WIDTH_CLASS}`}>
                     파일 제목&nbsp;<span className="text-icon-accent-red">*</span>
                   </span>
-                  <TextField
-                    label="파일 제목"
-                    required
-                    value={title}
-                    onValueChange={setTitle}
-                    error={showRequired && !title.trim() ? REQUIRED_MESSAGE : undefined}
-                  />
+                  <div className={FIELD_SLOT_CLASS}>
+                    <TextField
+                      fullWidth
+                      label="파일 제목"
+                      required
+                      value={title}
+                      onValueChange={setTitle}
+                      error={showRequired && !title.trim() ? REQUIRED_MESSAGE : undefined}
+                    />
+                  </div>
                 </div>
                 <div className="flex items-start gap-ds-8">
-                  <span aria-hidden="true" className="flex h-ds-40 w-[100px] shrink-0 items-center text-label2-semibold text-text-neutral-muted">
+                  <span aria-hidden="true" className={`flex h-ds-40 shrink-0 items-center text-label2-semibold text-text-neutral-muted ${FIELD_LABEL_WIDTH_CLASS}`}>
                     학생 선택&nbsp;<span className="text-icon-accent-red">*</span>
                   </span>
-                  <StudentSearchField
-                    // 라우트 학생이 바뀌면 입력칸 글자도 새 학생 이름으로 다시 채운다.
-                    key={routeStudentId}
-                    label="학생 선택"
-                    value={student}
-                    onValueChange={setStudent}
-                    error={showRequired && !student ? REQUIRED_MESSAGE : undefined}
-                  />
+                  <div className={FIELD_SLOT_CLASS}>
+                    <StudentSearchField
+                      // 라우트 학생이 바뀌면 입력칸 글자도 새 학생 이름으로 다시 채운다.
+                      key={routeStudentId}
+                      label="학생 선택"
+                      value={student}
+                      onValueChange={setStudent}
+                      error={showRequired && !student ? REQUIRED_MESSAGE : undefined}
+                    />
+                  </div>
                 </div>
               </div>
             </section>
@@ -370,26 +375,29 @@ export default function CorrectionUploadPage() {
                 )}
                 <div className="flex flex-col gap-ds-16">
                   {AREAS.map((area) => (
-                    <div key={area.id} className="flex items-center justify-between">
-                      <span aria-hidden="true" className="text-label2-semibold whitespace-nowrap text-text-neutral-default">
+                    <div key={area.id} className="flex items-center justify-between gap-ds-8">
+                      <span aria-hidden="true" className="shrink-0 text-label2-semibold whitespace-nowrap text-text-neutral-default">
                         {area.label}
                       </span>
-                      <SegmentedControl<Level>
-                        label={`${area.label} 첨삭 정도`}
-                        value={levels[area.id]}
-                        onValueChange={(level) => {
-                          if (level !== levels[area.id]) {
-                            analytics.record('Correction Settings Changed', { area: area.area, previous_level: levels[area.id], level })
-                          }
-                          const next = { ...levels, [area.id]: level }
-                          setLevels(next)
-                          try {
-                            localStorage.setItem(LEVELS_KEY, JSON.stringify(next))
-                          } catch {
-                            // 저장할 수 없어도 이번 화면에서는 고른 값을 쓴다.
-                          }
-                        }}
-                      />
+                      <div className={`flex justify-end ${FIELD_SLOT_CLASS}`}>
+                        <SegmentedControl<Level>
+                          fullWidth
+                          label={`${area.label} 첨삭 정도`}
+                          value={levels[area.id]}
+                          onValueChange={(level) => {
+                            if (level !== levels[area.id]) {
+                              analytics.record('Correction Settings Changed', { area: area.area, previous_level: levels[area.id], level })
+                            }
+                            const next = { ...levels, [area.id]: level }
+                            setLevels(next)
+                            try {
+                              localStorage.setItem(LEVELS_KEY, JSON.stringify(next))
+                            } catch {
+                              // 저장할 수 없어도 이번 화면에서는 고른 값을 쓴다.
+                            }
+                          }}
+                        />
+                      </div>
                     </div>
                   ))}
                 </div>
