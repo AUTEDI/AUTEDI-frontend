@@ -11,12 +11,10 @@ export type DeletedCorrectionsPanelProps = {
   busyId: number | null
   onBack: () => void
   onRestore: (correction: Correction) => void
-  /** 최종 저장한 학습지면 복원 버튼을 숨긴다. */
-  readOnly?: boolean
 }
 
-/** AI 첨삭 탭의 삭제된 항목 화면: 지운 첨삭의 원문을 보고 하나씩 복원한다. 영구 삭제는 없다. */
-export default function DeletedCorrectionsPanel({ corrections, loadError, actionError, busyId, onBack, onRestore, readOnly = false }: DeletedCorrectionsPanelProps) {
+/** AI 첨삭 탭의 삭제된 항목 화면: 지운 첨삭의 원문을 보고 하나씩 복원한다. 영구 삭제는 없다. 첨삭 완료한 학습지에서는 열지 않는다. */
+export default function DeletedCorrectionsPanel({ corrections, loadError, actionError, busyId, onBack, onRestore }: DeletedCorrectionsPanelProps) {
   return (
     <div className="flex flex-col gap-ds-16">
       <div className="flex flex-col gap-ds-8">
@@ -59,13 +57,11 @@ export default function DeletedCorrectionsPanel({ corrections, loadError, action
                 <p className="text-label3-semibold text-text-neutral-subtle">원문</p>
                 <p className="text-body1-regular text-ds-gray-600">{correction.originalText}</p>
               </div>
-              {!readOnly && (
-                <div className="flex justify-end">
-                  <ActionButton size="sm" variant="neutral" disabled={busyId === correction.id} onClick={() => onRestore(correction)}>
-                    복원
-                  </ActionButton>
-                </div>
-              )}
+              <div className="flex justify-end">
+                <ActionButton size="sm" variant="neutral" disabled={busyId === correction.id} onClick={() => onRestore(correction)}>
+                  복원
+                </ActionButton>
+              </div>
             </li>
           ))}
         </ul>

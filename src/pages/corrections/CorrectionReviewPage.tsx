@@ -670,7 +670,7 @@ export default function CorrectionReviewPage() {
                 busy={commentBusy || saving !== null}
                 error={commentError}
               />
-            ) : showDeleted ? (
+            ) : showDeleted && !readOnly ? (
               <DeletedCorrectionsPanel
                 corrections={deleted}
                 loadError={deletedError}
@@ -681,7 +681,6 @@ export default function CorrectionReviewPage() {
                   setActionError('')
                 }}
                 onRestore={restore}
-                readOnly={readOnly}
               />
             ) : (
               <div className="flex flex-col gap-ds-16">
@@ -691,22 +690,25 @@ export default function CorrectionReviewPage() {
                       <span className="text-text-neutral-default">AI 첨삭</span>
                       <span className="text-text-neutral-muted">{review.corrections.length}개</span>
                     </h2>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowDeleted(true)
-                        setSelectedId(null)
-                        setActionError('')
-                        // 다른 곳에서 지웠을 수도 있어 열 때마다 새로 받는다.
-                        void loadDeleted()
-                      }}
-                      className="flex items-center gap-ds-4 rounded-ds-small px-ds-12 py-[6px] text-label2-semibold text-text-neutral-subtle hover:bg-background-neutral-weak"
-                    >
-                      삭제된 항목 {deleted?.length ?? ''}
-                      <span aria-hidden="true" className="flex size-ds-16 items-center justify-center">
-                        <img src={chevronIcon} alt="" width={11.75} height={6.5} className="-rotate-90" />
-                      </span>
-                    </button>
+                    {/* 첨삭 완료한 학습지는 복원할 수 없으니 삭제된 항목을 보여주지 않는다. */}
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowDeleted(true)
+                          setSelectedId(null)
+                          setActionError('')
+                          // 다른 곳에서 지웠을 수도 있어 열 때마다 새로 받는다.
+                          void loadDeleted()
+                        }}
+                        className="flex items-center gap-ds-4 rounded-ds-small px-ds-12 py-[6px] text-label2-semibold text-text-neutral-subtle hover:bg-background-neutral-weak"
+                      >
+                        삭제된 항목 {deleted?.length ?? ''}
+                        <span aria-hidden="true" className="flex size-ds-16 items-center justify-center">
+                          <img src={chevronIcon} alt="" width={11.75} height={6.5} className="-rotate-90" />
+                        </span>
+                      </button>
+                    )}
                   </div>
                   <div className="flex items-center gap-ds-12 text-label3-semibold">
                     <span className="flex items-center gap-ds-4 text-text-accent-red">
