@@ -13,11 +13,8 @@ import { useAuthStore } from '../../../stores/useAuthStore'
 import type { StudentMemo } from '../../../types/student'
 import { useStudentDetail } from './studentDetailContext'
 import useStudentRequest from './useStudentRequest'
+import StudentMemoItem from './StudentMemoItem'
 
-const memoDate = (value: string) => {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'numeric', day: 'numeric' }).format(date)
-}
 function AddMemoModal({ studentId, onClose, onSaved }: { studentId: string; onClose: () => void; onSaved: () => void }) {
   const headingId = useId(), inputId = useId(), exitHeadingId = useId()
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -96,13 +93,7 @@ export default function StudentInfoPage() {
       <section aria-label="지도 메모" aria-busy={isLoading || isRefreshing} className="flex min-w-0 flex-col gap-ds-24 rounded-ds-large border border-border-neutral-weak px-ds-24 py-ds-20">
         <div className="flex items-center justify-between gap-ds-16"><h2 className="text-h3 text-text-neutral-default">지도 메모</h2><button type="button" onClick={() => { setNotice(''); setAddingMemo(true) }} className="flex cursor-pointer items-center gap-ds-4 text-label2-medium text-text-neutral-muted hover:text-text-neutral-subtle"><span aria-hidden="true" className="flex size-ds-16 items-center justify-center"><img src={addIcon} alt="" /></span>추가</button></div>
         {error && <div className="flex items-center gap-ds-12"><p role="alert" className="text-body2-regular text-text-accent-red">{error}</p><ActionButton variant="secondary" onClick={reload}>다시 불러오기</ActionButton></div>}
-        {isLoading ? <p role="status" className="text-body2-regular text-text-neutral-subtle">메모를 불러오는 중이에요.</p> : memos?.items.length ? <ul className="flex max-h-[600px] flex-col gap-ds-12 overflow-y-auto">{memos.items.map(memo => <li key={memo.id} className="rounded-ds-medium bg-background-neutral-weak px-ds-16 py-ds-20">
-          <p className="whitespace-pre-wrap break-words text-label1-medium text-text-neutral-default">{memo.content}</p>
-          <div className="mt-ds-4 flex items-center justify-between gap-ds-12">
-            <p className="text-label2-medium text-text-neutral-muted">{memo.authorName} · <time dateTime={memo.createdAt}>{memoDate(memo.createdAt)}</time></p>
-            {user && memo.canDelete && <button type="button" aria-label={`${memo.authorName}의 지도 메모 삭제`} disabled={isRefreshing || Boolean(error)} onClick={() => { setNotice(''); setDeletingMemo(memo) }} className="shrink-0 cursor-pointer rounded-ds-small text-label2-medium text-text-neutral-muted hover:text-text-accent-red focus-visible:outline-2 focus-visible:outline-border-brand-focus disabled:cursor-not-allowed disabled:opacity-50">삭제</button>}
-          </div>
-        </li>)}</ul> : !error && <p className="py-ds-32 text-center text-body2-regular text-text-neutral-subtle">등록된 지도 메모가 없어요.</p>}
+        {isLoading ? <p role="status" className="text-body2-regular text-text-neutral-subtle">메모를 불러오는 중이에요.</p> : memos?.items.length ? <ul className="flex max-h-[600px] flex-col gap-ds-12 overflow-y-auto">{memos.items.map(memo => <StudentMemoItem key={memo.id} memo={memo} canDelete={Boolean(user && memo.canDelete)} disabled={isRefreshing || Boolean(error)} onDelete={selected => { setNotice(''); setDeletingMemo(selected) }} />)}</ul> : !error && <p className="py-ds-32 text-center text-body2-regular text-text-neutral-subtle">등록된 지도 메모가 없어요.</p>}
         {memos && memos.totalPages > 1 && <div className="mt-auto flex items-center justify-end gap-ds-12"><ActionButton variant="secondary" disabled={page === 0 || isRefreshing || Boolean(error)} onClick={() => setPage(value => value - 1)}>이전</ActionButton><span className="text-label2-medium text-text-neutral-subtle">{memos.page + 1}/{memos.totalPages}</span><ActionButton variant="secondary" disabled={!memos.hasNext || isRefreshing || Boolean(error)} onClick={() => setPage(value => value + 1)}>다음</ActionButton></div>}
       </section>
     </div>
