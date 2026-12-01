@@ -31,3 +31,11 @@ export async function getAcademySettings(signal?: AbortSignal): Promise<AcademyS
     }),
   }
 }
+
+export async function updateAcademyName(academyName: string, signal?: AbortSignal): Promise<{ academyId: number; name: string }> {
+  const data = await request({ method: 'patch', url: '/api/v1/academies/me', data: { name: academyName.trim() }, headers: authHeader(), signal }, '학원명을 저장하지 못했어요.') as Record<string, unknown> | null
+  if (!data || !Number.isSafeInteger(data.academyId) || (data.academyId as number) <= 0 || typeof data.name !== 'string' || !data.name.trim()) {
+    throw new ApiError('저장한 학원 정보를 확인할 수 없어요. 계정 정보를 다시 불러와 주세요.')
+  }
+  return { academyId: data.academyId as number, name: data.name }
+}
