@@ -31,3 +31,7 @@ export type LogoutResponse = {
   isSuccess: boolean
   message: string
 }
+
+export type InvitationInfo = { email: string; name: string; academyName: string }
+export type SignupCredentials = { token: string; email: string; name: string; password: string }
+export type SignupResult = { userId: number; email: string; name: string; role: 'TEACHER' }
