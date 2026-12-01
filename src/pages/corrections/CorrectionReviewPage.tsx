@@ -25,6 +25,7 @@ import ActionButton from '../../components/common/ActionButton'
 import CompleteModal from './components/CompleteModal'
 import CorrectionCard from './components/CorrectionCard'
 import CorrectionLayout from './components/CorrectionLayout'
+import { SIDE_PANEL_WIDTH_CLASS, WORKSPACE_HEIGHT_CLASS } from './components/correctionSizes'
 import DeletedCorrectionsPanel from './components/DeletedCorrectionsPanel'
 import type { CommentKind, CommentTool } from './components/commentTools'
 import ManualCommentPanel from './components/ManualCommentPanel'
@@ -548,7 +549,7 @@ export default function CorrectionReviewPage() {
     const message = validId ? loadError : '학습지를 찾을 수 없어요.'
     return (
       <CorrectionLayout step={4}>
-        <div role={message ? 'alert' : 'status'} className="grid h-[652px] place-items-center rounded-ds-large bg-background-neutral-weak text-body1-medium text-text-neutral-muted">
+        <div role={message ? 'alert' : 'status'} className={`grid place-items-center rounded-ds-large bg-background-neutral-weak text-body1-medium text-text-neutral-muted ${WORKSPACE_HEIGHT_CLASS}`}>
           {message || '첨삭 결과를 불러오고 있어요...'}
         </div>
       </CorrectionLayout>
@@ -560,7 +561,7 @@ export default function CorrectionReviewPage() {
 
   return (
     <CorrectionLayout step={4}>
-      <div className="flex h-[652px] gap-ds-24">
+      <div className={`flex gap-ds-24 ${WORKSPACE_HEIGHT_CLASS}`}>
         <ReviewCanvas
           title={meta.title || review.fileName}
           student={meta.studentName}
@@ -616,7 +617,7 @@ export default function CorrectionReviewPage() {
           onNoteMove={(key, position) => setNotePositions((prev) => ({ ...prev, [key]: position }))}
         />
 
-        <aside aria-label="첨삭 목록" className="flex w-[400px] shrink-0 flex-col px-ds-24">
+        <aside aria-label="첨삭 목록" className={`flex shrink-0 flex-col pl-ds-24 ${SIDE_PANEL_WIDTH_CLASS}`}>
           <div role="tablist" aria-label="첨삭 종류" className="flex">
             {(['ai', 'manual'] as const).map((item) => (
               <button

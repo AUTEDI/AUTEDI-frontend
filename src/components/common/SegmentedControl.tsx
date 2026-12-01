@@ -16,6 +16,8 @@ export type SegmentedControlProps<T extends string = string> = {
   /** form 제출 시 사용할 이름 */
   name?: string
   disabled?: boolean
+  /** true면 감싸는 칸의 폭을 다 채운다(기본은 디자인 폭 240px) */
+  fullWidth?: boolean
   className?: string
 }
 
@@ -32,6 +34,7 @@ export default function SegmentedControl<T extends string = string>({
   onValueChange,
   name,
   disabled = false,
+  fullWidth = false,
   className = '',
 }: SegmentedControlProps<T>) {
   const generatedName = useId()
@@ -49,7 +52,7 @@ export default function SegmentedControl<T extends string = string>({
       role="radiogroup"
       aria-label={label}
       aria-disabled={disabled || undefined}
-      className={`flex w-[240px] max-w-full items-center justify-center gap-ds-4 overflow-clip rounded-ds-medium border border-solid border-border-neutral-default bg-background-neutral-default p-ds-4 ${className}`}
+      className={`flex ${fullWidth ? 'w-full' : 'w-[240px]'} max-w-full items-center justify-center gap-ds-4 overflow-clip rounded-ds-medium border border-solid border-border-neutral-default bg-background-neutral-default p-ds-4 ${className}`}
     >
       {options.map(option => {
         const isSelected = option.value === selectedValue
@@ -59,7 +62,8 @@ export default function SegmentedControl<T extends string = string>({
           <label
             key={option.value}
             className={[
-              'flex min-w-px flex-1 items-center justify-center overflow-clip px-ds-24 py-ds-8',
+              // 가운데 정렬이라 넓을 때 모양은 같고, 폭이 줄어도 글자가 잘리지 않게 좌우 여백은 작게 둔다.
+              'flex min-w-px flex-1 items-center justify-center overflow-clip px-ds-8 py-ds-8',
               'font-sans tracking-[var(--letter-spacing-normal)] whitespace-nowrap',
               'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-border-brand-focus',
               isSelected
