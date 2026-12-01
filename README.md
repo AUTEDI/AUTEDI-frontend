@@ -25,12 +25,13 @@ React 19 · TypeScript · Vite · ESLint · Vercel · Zustand
 Amplitude 프로젝트의 Browser API Key를 `.env`와 Vercel의 `VITE_AMPLITUDE_API_KEY`에 설정합니다.
 프로젝트 데이터 저장 지역이 EU이면 `VITE_AMPLITUDE_SERVER_ZONE=EU`도 설정합니다(기본 US).
 환경변수 변경 후 로컬 개발 서버를 다시 시작하고 Vercel도 재배포해야 합니다.
-키가 없으면 SDK 로드·이벤트 전송을 모두 생략하므로 서비스는 분석 설정 없이도 동작합니다.
+키가 없거나 허용된 배포 브랜치가 아니면 SDK 로드·이벤트 전송을 모두 생략하므로 서비스는 분석 설정 없이도 동작합니다. 로컬 개발에서도 수집하지 않습니다.
 
 초기화는 `src/analytics/client.ts`에서 한 번만 하며, Unified SDK의 Analytics 기능만 초기화합니다.
 자동 클릭/폼/네트워크 수집과 화면 녹화는 켜지 않습니다. 이벤트 속성에 이메일, 이름, 토큰,
 파일명, 첨삭 원문, 수기 입력 내용, 이미지/좌표, 실제 URL을 넣지 않습니다.
-사용자 ID를 별도 지정하지 않으므로 현재 분석은 SDK의 익명 브라우저 식별자를 기준으로 합니다.
+로그인 계정은 `autedi-user-{userId}`로 식별하고, 사용자 프로필에 `학원명 | 이름`을 표시합니다.
+로그인하지 않은 방문자는 익명 기기 식별자를 사용합니다.
 
 | 분석 목적 | 이벤트 / 속성 |
 | --- | --- |
@@ -62,8 +63,8 @@ Amplitude에서 다음 보고서를 만들면 됩니다. 보고서 자체는 코
    `manual_session_id`별 `sequence`를 보면 검토 화면을 연 동안의 순서가 보이며,
    `saved` 이벤트는 생성 API 성공 이후에만 기록합니다(마크 이동을 위한 재저장은 제외).
 
-설정 후 Amplitude의 이벤트 디버거에서 실제 수신을 확인합니다. 개발 데이터는
-`environment=development`, 배포 데이터는 `environment=production` 속성으로 구분합니다.
+설정 후 허용된 브랜치의 배포에서 Amplitude 이벤트 디버거로 실제 수신을 확인합니다.
+이벤트의 `git_branch` 속성으로 배포 브랜치를 확인할 수 있으며, 기본 수집 대상은 `main`입니다.
 개발/실서비스 프로젝트를 따로 만들면 환경별로 다른 API Key를 등록할 수 있습니다.
 
 이벤트 흐름 회귀 검증: `node --test tests/analytics.test.mjs`
