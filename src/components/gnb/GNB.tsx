@@ -1,36 +1,85 @@
-import type { ComponentPropsWithRef } from 'react'
+import { useEffect, useId, useRef, useState, type ComponentPropsWithRef } from 'react'
+import type { AuthUser } from '../../types/auth'
+import AccountMenu, { type AccountMenuActions } from './AccountMenu'
 
-export type GNBProps = Omit<ComponentPropsWithRef<'header'>, 'children'> & {
+export type GNBProps = Omit<ComponentPropsWithRef<'header'>, 'children'> & AccountMenuActions & {
   academyName?: string
   userName?: string
+  user?: AuthUser | null
 }
 
 export default function GNB({
   academyName = '학원명',
   userName = '접속자명',
+  user,
+  onAccountSettings,
+  onAcademySettings,
+  onHelp,
+  onLogout,
+  isLoggingOut,
+  logoutError,
   className = '',
   'aria-label': ariaLabel = '사용자 정보',
   ...props
 }: GNBProps) {
+  const menuId = useId()
+  const rootRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
+  const isOpen = open && Boolean(user)
+  const academy = user?.academyName ?? academyName
+  const name = user?.name ?? userName
+
+  useEffect(() => {
+    if (!isOpen) return
+    menuRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
+    function handleOutsideClick(event: PointerEvent) {
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false)
+    }
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      event.preventDefault()
+      setOpen(false)
+      triggerRef.current?.focus()
+    }
+    document.addEventListener('pointerdown', handleOutsideClick)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsideClick)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [isOpen])
+
+  function closeMenu() {
+    setOpen(false)
+    triggerRef.current?.focus()
+  }
+
   return (
     <header
       {...props}
       aria-label={ariaLabel}
       className={`sticky top-0 z-20 flex h-ds-60 w-full shrink-0 items-center justify-end border-b border-solid border-border-neutral-weak bg-background-neutral-default px-ds-32 font-sans ${className}`}
     >
-      <div className="flex min-w-0 max-w-full items-center gap-ds-8">
-        <span aria-hidden="true" className="size-ds-24 shrink-0 rounded-ds-full bg-background-brand-subtle" />
-        <p className="flex min-w-0 items-center gap-ds-4 text-label2-medium text-text-neutral-muted">
-          <span className="min-w-0 truncate" title={academyName}>
-            <span className="sr-only">학원: </span>
-            {academyName}
+      <div ref={rootRef} className="relative flex min-w-0 max-w-full items-center self-stretch" onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+      }}>
+        <button ref={triggerRef} type="button" disabled={!user} aria-label={`${academy} | ${name} 계정 메뉴`} aria-haspopup="dialog" aria-expanded={isOpen} aria-controls={isOpen ? menuId : undefined} onClick={() => setOpen(value => !value)} className="flex min-w-0 max-w-full cursor-pointer items-center gap-ds-8 rounded-[4px] text-text-neutral-subtle focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-border-brand-focus disabled:cursor-default">
+          <span aria-hidden="true" className="size-ds-24 shrink-0 rounded-ds-full bg-background-brand-subtle" />
+          <span className="flex min-w-0 items-center gap-ds-4 text-label2-medium">
+            <span className="min-w-0 truncate" title={academy}>
+              <span className="sr-only">학원: </span>
+              {academy}
+            </span>
+            <span aria-hidden="true" className="shrink-0">|</span>
+            <span className="min-w-0 truncate" title={name}>
+              <span className="sr-only">접속자: </span>
+              {name}
+            </span>
           </span>
-          <span aria-hidden="true" className="shrink-0 text-text-neutral-subtle">|</span>
-          <span className="min-w-0 truncate" title={userName}>
-            <span className="sr-only">접속자: </span>
-            {userName}
-          </span>
-        </p>
+        </button>
+        {isOpen && user && <AccountMenu id={menuId} ref={menuRef} user={user} onClose={closeMenu} onAccountSettings={onAccountSettings} onAcademySettings={onAcademySettings} onHelp={onHelp} onLogout={onLogout} isLoggingOut={isLoggingOut} logoutError={logoutError} />}
       </div>
     </header>
   )

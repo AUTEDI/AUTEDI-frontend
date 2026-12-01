@@ -41,9 +41,9 @@ export default function AppLayout() {
   return (
     // relative: 화면 읽기용 숨김 글자(sr-only, absolute)가 이 틀 밖으로 나가 문서 전체를 길게 만들지 않게 가둔다.
     <div className="relative flex h-dvh overflow-hidden">
-      <Sidebar items={sidebarItems.filter(item => item.id !== 'teachers' || user?.role === 'DIRECTOR')} onLogout={handleLogout} isLoggingOut={isLoggingOut} logoutError={logoutError} />
+      <Sidebar items={sidebarItems.filter(item => item.id !== 'teachers' || user?.role === 'DIRECTOR')} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <GNB academyName={user?.academyName ?? ''} userName={user?.name ?? ''} />
+        <GNB user={user} onLogout={handleLogout} isLoggingOut={isLoggingOut} logoutError={logoutError} />
         <main ref={mainRef} className="relative min-h-0 flex-1 overflow-y-auto">
           <Outlet />
         </main>
