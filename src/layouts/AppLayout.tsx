@@ -44,7 +44,7 @@ export default function AppLayout() {
       <Sidebar items={sidebarItems.filter(item => item.id !== 'teachers' || user?.role === 'DIRECTOR')} />
       <div className="flex min-w-0 flex-1 flex-col">
         <GNB user={user} onAccountSettings={() => navigate('/account')} onAcademySettings={() => navigate('/academy')} onLogout={handleLogout} isLoggingOut={isLoggingOut} logoutError={logoutError} />
-        <main ref={mainRef} className="relative min-h-0 flex-1 overflow-y-auto">
+        <main ref={mainRef} className="relative min-h-0 flex-1 overflow-y-auto overscroll-y-none">
           <Outlet />
         </main>
       </div>
