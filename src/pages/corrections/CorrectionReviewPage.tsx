@@ -351,6 +351,14 @@ export default function CorrectionReviewPage() {
     setDraft((prev) => prev && { ...prev, tool: next })
   }
 
+  // 골라 둔 수기 첨삭 영역과 입력한 수정 제안을 버린다(취소 버튼, 사진 밖 클릭).
+  const cancelDraft = (source: 'panel' | 'canvas') => {
+    analytics.manual('cancelled', { source, tab, tool, kind })
+    setDraft(null)
+    setDraftText('')
+    setCommentError('')
+  }
+
   const saveComment = (content: string) =>
     runComment(async () => {
       if (!draft) return
@@ -591,6 +599,14 @@ export default function CorrectionReviewPage() {
             setDraft({ region, tool })
             setCommentFocus((count) => count + 1)
           }}
+          onBackgroundClick={() => {
+            // 사진 밖을 누르면 작성 중인 수기 첨삭은 취소 버튼처럼 버리고, 도구를 꺼 기본 커서(손 모드)로 돌아간다.
+            if (draft) cancelDraft('canvas')
+            if (tool) setTool(null)
+            // 골라 둔 첨삭이 있으면 선택을 풀어, 나머지 표시가 연해진 상태도 원래대로 돌린다.
+            setSelectedId(null)
+            setSelectedCommentId(null)
+          }}
           draftText={draftText}
           onDraftMove={(region) => {
             setDraft((prev) => prev && { ...prev, region })
@@ -639,11 +655,7 @@ export default function CorrectionReviewPage() {
                 }}
                 hasRegion={draft !== null}
                 onSave={saveComment}
-                onCancel={() => {
-                  analytics.manual('cancelled', { source: 'panel', tab, tool, kind })
-                  setDraft(null)
-                  setCommentError('')
-                }}
+                onCancel={() => cancelDraft('panel')}
                 comments={review.comments}
                 selectedCommentId={selectedCommentId}
                 onSelectComment={(id) => {
@@ -658,7 +670,7 @@ export default function CorrectionReviewPage() {
                 busy={commentBusy || saving !== null}
                 error={commentError}
               />
-            ) : showDeleted ? (
+            ) : showDeleted && !readOnly ? (
               <DeletedCorrectionsPanel
                 corrections={deleted}
                 loadError={deletedError}
@@ -669,7 +681,6 @@ export default function CorrectionReviewPage() {
                   setActionError('')
                 }}
                 onRestore={restore}
-                readOnly={readOnly}
               />
             ) : (
               <div className="flex flex-col gap-ds-16">
@@ -679,22 +690,25 @@ export default function CorrectionReviewPage() {
                       <span className="text-text-neutral-default">AI 첨삭</span>
                       <span className="text-text-neutral-muted">{review.corrections.length}개</span>
                     </h2>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowDeleted(true)
-                        setSelectedId(null)
-                        setActionError('')
-                        // 다른 곳에서 지웠을 수도 있어 열 때마다 새로 받는다.
-                        void loadDeleted()
-                      }}
-                      className="flex items-center gap-ds-4 rounded-ds-small px-ds-12 py-[6px] text-label2-semibold text-text-neutral-subtle hover:bg-background-neutral-weak"
-                    >
-                      삭제된 항목 {deleted?.length ?? ''}
-                      <span aria-hidden="true" className="flex size-ds-16 items-center justify-center">
-                        <img src={chevronIcon} alt="" width={11.75} height={6.5} className="-rotate-90" />
-                      </span>
-                    </button>
+                    {/* 첨삭 완료한 학습지는 복원할 수 없으니 삭제된 항목을 보여주지 않는다. */}
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowDeleted(true)
+                          setSelectedId(null)
+                          setActionError('')
+                          // 다른 곳에서 지웠을 수도 있어 열 때마다 새로 받는다.
+                          void loadDeleted()
+                        }}
+                        className="flex items-center gap-ds-4 rounded-ds-small px-ds-12 py-[6px] text-label2-semibold text-text-neutral-subtle hover:bg-background-neutral-weak"
+                      >
+                        삭제된 항목 {deleted?.length ?? ''}
+                        <span aria-hidden="true" className="flex size-ds-16 items-center justify-center">
+                          <img src={chevronIcon} alt="" width={11.75} height={6.5} className="-rotate-90" />
+                        </span>
+                      </button>
+                    )}
                   </div>
                   <div className="flex items-center gap-ds-12 text-label3-semibold">
                     <span className="flex items-center gap-ds-4 text-text-accent-red">
