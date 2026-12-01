@@ -351,6 +351,14 @@ export default function CorrectionReviewPage() {
     setDraft((prev) => prev && { ...prev, tool: next })
   }
 
+  // 골라 둔 수기 첨삭 영역과 입력한 수정 제안을 버린다(취소 버튼, 사진 밖 클릭).
+  const cancelDraft = (source: 'panel' | 'canvas') => {
+    analytics.manual('cancelled', { source, tab, tool, kind })
+    setDraft(null)
+    setDraftText('')
+    setCommentError('')
+  }
+
   const saveComment = (content: string) =>
     runComment(async () => {
       if (!draft) return
@@ -591,6 +599,14 @@ export default function CorrectionReviewPage() {
             setDraft({ region, tool })
             setCommentFocus((count) => count + 1)
           }}
+          onBackgroundClick={() => {
+            // 사진 밖을 누르면 작성 중인 수기 첨삭은 취소 버튼처럼 버리고, 도구를 꺼 기본 커서(손 모드)로 돌아간다.
+            if (draft) cancelDraft('canvas')
+            if (tool) setTool(null)
+            // 골라 둔 첨삭이 있으면 선택을 풀어, 나머지 표시가 연해진 상태도 원래대로 돌린다.
+            setSelectedId(null)
+            setSelectedCommentId(null)
+          }}
           draftText={draftText}
           onDraftMove={(region) => {
             setDraft((prev) => prev && { ...prev, region })
@@ -639,11 +655,7 @@ export default function CorrectionReviewPage() {
                 }}
                 hasRegion={draft !== null}
                 onSave={saveComment}
-                onCancel={() => {
-                  analytics.manual('cancelled', { source: 'panel', tab, tool, kind })
-                  setDraft(null)
-                  setCommentError('')
-                }}
+                onCancel={() => cancelDraft('panel')}
                 comments={review.comments}
                 selectedCommentId={selectedCommentId}
                 onSelectComment={(id) => {

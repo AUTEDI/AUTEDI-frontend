@@ -281,6 +281,8 @@ export type ReviewCanvasProps = {
   /** 사진에서 골라 둔, 아직 저장하지 않은 수기 첨삭 영역 */
   draft: { region: Region; tool: CommentTool } | null
   onDraw: (region: Region) => void
+  /** 사진 밖 빈 영역(회색 바탕)을 눌렀을 때. 도구를 끄고 작성 중인 수기 첨삭을 취소하는 데 쓴다. */
+  onBackgroundClick?: () => void
   /** 그어 두고 아직 저장하지 않은 수기 첨삭에 입력 중인 수정 제안. 저장된 메모와 같은 크기·간격으로 미리 보여준다. */
   draftText?: string
   /** 그어 두고 아직 저장하지 않은 수기 첨삭 표시를 끌어 옮겼을 때 */
@@ -313,6 +315,7 @@ export default function ReviewCanvas({
   kind,
   draft,
   onDraw,
+  onBackgroundClick,
   onDraftMove,
   draftText = '',
   notePositions,
@@ -590,7 +593,14 @@ export default function ReviewCanvas({
   const markInteraction = drawing ? 'pointer-events-none' : readOnly ? 'cursor-pointer' : 'cursor-move touch-none'
 
   return (
-    <div className="flex min-w-px flex-1 flex-col gap-ds-16 rounded-ds-large bg-background-neutral-weak px-ds-24 py-ds-20 font-sans">
+    // 사진 밖 빈 바탕(data-canvas-background가 붙은 곳)을 누르면 알린다. 사진·버튼·메모 위를 누른 것은 무시한다.
+    <div
+      data-canvas-background
+      onPointerDown={(event) => {
+        if (event.button === 0 && event.target instanceof HTMLElement && event.target.hasAttribute('data-canvas-background')) onBackgroundClick?.()
+      }}
+      className="flex min-w-px flex-1 flex-col gap-ds-16 rounded-ds-large bg-background-neutral-weak px-ds-24 py-ds-20 font-sans"
+    >
       <div className="flex items-center justify-between gap-ds-16">
         <div className="flex h-[36px] min-w-px items-center gap-ds-24 text-label2-medium text-ds-gray-600">
           <p className="flex min-w-px items-center gap-ds-8">
@@ -610,7 +620,7 @@ export default function ReviewCanvas({
         </div>
       </div>
 
-      <div className="flex min-h-px flex-1 gap-ds-16">
+      <div data-canvas-background className="flex min-h-px flex-1 gap-ds-16">
         <div className="flex shrink-0 flex-col justify-between border-r border-solid border-border-neutral-default pr-ds-16">
           <ol aria-label="학습지 페이지" className="flex flex-col gap-ds-20 overflow-y-auto">
             {pages.map((item, pageIndex) => {
@@ -644,6 +654,7 @@ export default function ReviewCanvas({
           role="region"
           aria-label="학습지 캔버스"
           data-export-photo
+          data-canvas-background
           data-ready={photoReady}
           className="flex min-w-px flex-1 items-center justify-center overflow-hidden px-ds-24 [container-type:size]"
         >
