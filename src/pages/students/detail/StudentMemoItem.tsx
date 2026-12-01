@@ -82,7 +82,7 @@ export default function StudentMemoItem({ memo, canDelete, disabled, onDelete }:
         setMenu(null)
         triggerRef.current?.focus({ preventScroll: true })
         onDelete(memo)
-      }} className="flex w-full cursor-pointer items-center gap-ds-4 px-ds-12 py-ds-10 text-left text-label3-medium text-text-neutral-default hover:gap-ds-8 hover:bg-background-neutral-subtle focus-visible:gap-ds-8 focus-visible:bg-background-neutral-subtle focus-visible:outline-none">
+      }} className="flex w-full cursor-pointer items-center gap-ds-4 px-ds-12 py-ds-10 text-left text-label3-medium text-text-neutral-default hover:bg-background-neutral-subtle focus-visible:bg-background-neutral-subtle focus-visible:outline-none">
         <img src={deleteIcon} alt="" className="shrink-0" />삭제하기
       </button>
     </div>, document.body)}
