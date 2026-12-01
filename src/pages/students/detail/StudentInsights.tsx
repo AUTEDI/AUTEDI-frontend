@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import lightbulbIcon from '../../../assets/students/lightbulb.svg'
+import reloadIcon from '../../../assets/students/insight-reload.svg'
+import reloadHoverIcon from '../../../assets/students/insight-reload-hover.svg'
+import copyIcon from '../../../assets/students/insight-copy.svg'
 import ActionButton from '../../../components/common/ActionButton'
 import { useAuthStore } from '../../../stores/useAuthStore'
 import type { StudentInsights as Insights } from '../../../types/studentInsight'
@@ -39,9 +42,15 @@ export default function StudentInsights({ studentId }: { studentId: string }) {
 
   return <div className="flex min-w-0 flex-col gap-ds-36">
     <section aria-label="AI 인사이트" aria-busy={busy} className="flex h-[280px] min-w-0 flex-col gap-ds-24 rounded-ds-large border border-border-neutral-weak px-ds-24 py-ds-20">
-      <div className="flex flex-wrap items-center justify-between gap-ds-8">
+      <div className="flex flex-wrap items-center justify-between gap-ds-16">
         <h2 className="text-h3 text-text-neutral-default">AI 인사이트</h2>
-        {canGenerate && <ActionButton variant="secondary" disabled={busy || Boolean(error)} onClick={() => void generate()}>{isGenerating ? '생성 중…' : ready ? '업데이트' : '생성하기'}</ActionButton>}
+        {canGenerate && (ready ? <button type="button" disabled={busy || Boolean(error)} aria-busy={isGenerating || undefined} onClick={() => void generate()} className="group flex shrink-0 cursor-pointer items-center gap-ds-4 rounded-[4px] text-label2-medium text-ds-gray-400 enabled:hover:text-ds-gray-500 focus-visible:text-ds-gray-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-border-brand-focus disabled:cursor-not-allowed disabled:opacity-50">
+          <span aria-hidden="true" className="flex size-ds-16 shrink-0 items-center justify-center">
+            <img src={reloadIcon} alt="" className="max-w-none group-enabled:group-hover:hidden group-focus-visible:hidden" />
+            <img src={reloadHoverIcon} alt="" className="hidden max-w-none group-enabled:group-hover:block group-focus-visible:block" />
+          </span>
+          {isGenerating ? '생성 중…' : '업데이트'}
+        </button> : <ActionButton variant="secondary" disabled={busy || Boolean(error)} onClick={() => void generate()}>{isGenerating ? '생성 중…' : '생성하기'}</ActionButton>)}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto" tabIndex={0} aria-label="AI 인사이트 내용">
         {isLoading && <p role="status" className="text-body2-regular text-ds-gray-500">인사이트를 불러오는 중이에요.</p>}
@@ -60,7 +69,13 @@ export default function StudentInsights({ studentId }: { studentId: string }) {
       </div>
     </section>
     <section aria-label="다음 수업 추천 포인트" aria-busy={busy} className="flex h-[191px] min-w-0 flex-col gap-ds-24 rounded-ds-large border border-border-neutral-weak px-ds-24 py-ds-20">
-      <div className="flex flex-wrap items-center justify-between gap-ds-8"><h2 className="text-h3 text-text-neutral-default">다음 수업 추천 포인트</h2><button type="button" disabled={busy || !coachingPoints.length} onClick={() => void copyCoachingPoints()} className="shrink-0 cursor-pointer rounded-ds-small text-label2-medium text-ds-gray-400 hover:text-ds-gray-500 focus-visible:outline-2 focus-visible:outline-border-brand-focus disabled:cursor-not-allowed disabled:opacity-50">{notice?.success ? '복사됨' : '내용 복사'}</button></div>
+      <div className="flex flex-wrap items-center justify-between gap-ds-16">
+        <h2 className="text-h3 text-text-neutral-default">다음 수업 추천 포인트</h2>
+        <button type="button" disabled={busy || !coachingPoints.length} onClick={() => void copyCoachingPoints()} className="flex shrink-0 cursor-pointer items-center gap-ds-4 rounded-[4px] text-label2-medium text-ds-gray-400 enabled:hover:text-ds-gray-500 focus-visible:text-ds-gray-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-border-brand-focus disabled:cursor-not-allowed disabled:opacity-50">
+          <span aria-hidden="true" className="size-ds-16 shrink-0 bg-current mask-center mask-no-repeat" style={{ maskImage: `url("${copyIcon}")` }} />
+          {notice?.success ? '복사됨' : '내용 복사'}
+        </button>
+      </div>
       <div className="min-h-0 flex-1 overflow-y-auto" tabIndex={0} aria-label="다음 수업 추천 내용">
         {notice && <p role={notice.success ? 'status' : 'alert'} className={notice.success ? 'sr-only' : 'mb-ds-8 text-caption text-text-accent-red'}>{notice.message}</p>}
         {coachingPoints.length ? <ul className="flex flex-col gap-ds-16">{coachingPoints.map((point, index) => <li key={index} className="flex items-start gap-ds-8"><span aria-hidden="true" className="flex size-ds-24 shrink-0 items-center justify-center"><img src={lightbulbIcon} alt="" /></span><p className="min-w-0 whitespace-pre-wrap break-words text-label2-medium text-ds-gray-500">{point.content}</p></li>)}</ul>
