@@ -28,8 +28,8 @@ function StudentDetailContent({ studentId, load }: { studentId: string; load: (s
   const tabs = [{ to: `/students/${studentId}`, label: '성장 리포트', end: true }, { to: `/students/${studentId}/worksheets`, label: '첨삭 결과물' }, { to: `/students/${studentId}/info`, label: '학생 정보' }]
   return (
     <div className="flex min-h-full min-w-0 flex-col gap-ds-40 bg-background-neutral-default py-ds-40 pr-[calc(120px+var(--spacing-48))] pl-ds-48 max-xl:pr-ds-48 max-sm:px-ds-24">
-      <Link to="/students" className="flex w-fit items-center gap-ds-8 text-label1-medium text-text-neutral-subtle hover:text-text-neutral-default">
-        <span aria-hidden="true" className="flex size-ds-16 items-center justify-center"><img src={backIcon} alt="" className="-scale-x-100" /></span>학생 목록
+      <Link to="/students" className="flex w-fit items-center gap-ds-8 rounded-[4px] text-label1-medium text-ds-gray-500 hover:text-text-neutral-default focus-visible:text-text-neutral-default focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-border-brand-focus">
+        <span aria-hidden="true" className="size-ds-16 shrink-0 -scale-x-100 bg-current mask-center mask-no-repeat" style={{ maskImage: `url("${backIcon}")` }} />학생 목록
       </Link>
       {isLoading ? <p role="status" className="py-ds-48 text-center text-body2-regular text-text-neutral-subtle">학생 정보를 불러오는 중이에요.</p> : !student ? (
         <div className="flex flex-col items-start gap-ds-16"><p role="alert" className="text-body1-medium text-text-accent-red">{error || '학생을 찾을 수 없어요.'}</p><ActionButton variant="secondary" onClick={reload}>다시 불러오기</ActionButton></div>

@@ -25,7 +25,7 @@ function TeacherDetailContent({ teacherId }: { teacherId: string }) {
     else setModal(null)
   }, [modal, navigate])
   return <div className="flex min-h-full min-w-0 flex-col gap-ds-40 bg-background-neutral-default pt-ds-40 pr-[calc(120px+var(--spacing-48))] pb-ds-48 pl-ds-48 max-xl:pr-ds-48 max-sm:px-ds-24">
-    <Link to="/teachers" className="flex w-fit items-center gap-ds-8 text-label1-medium text-text-neutral-subtle hover:text-text-neutral-default"><span aria-hidden="true" className="flex size-ds-16 items-center justify-center"><img src={backIcon} alt="" className="-scale-x-100" /></span>선생님 목록</Link>
+    <Link to="/teachers" className="flex w-fit items-center gap-ds-8 rounded-[4px] text-label1-medium text-ds-gray-500 hover:text-text-neutral-default focus-visible:text-text-neutral-default focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-border-brand-focus"><span aria-hidden="true" className="size-ds-16 shrink-0 -scale-x-100 bg-current mask-center mask-no-repeat" style={{ maskImage: `url("${backIcon}")` }} />선생님 목록</Link>
     {error && <div className="flex flex-wrap items-center gap-ds-12"><p role="alert" className="text-body2-regular text-text-accent-red">{error}</p><ActionButton variant="secondary" onClick={reload}>다시 불러오기</ActionButton></div>}
     {isLoading ? <p role="status" className="py-ds-48 text-center text-body2-regular text-text-neutral-subtle">선생님 정보를 불러오는 중이에요.</p> : teacher && <>
       <header>

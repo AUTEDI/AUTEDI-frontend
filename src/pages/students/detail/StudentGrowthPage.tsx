@@ -4,7 +4,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { getStudentGrowthReport } from '../../../apis/studentReports'
 import chartBack from '../../../assets/students/chart-back.svg'
 import infoIcon from '../../../assets/students/info.svg'
-import nextIcon from '../../../assets/design-system/3a10b.svg'
+import nextIcon from '../../../assets/students/detail-next.svg'
 import ActionButton from '../../../components/common/ActionButton'
 import Select from '../../../components/common/Select'
 import type { GrowthArea, GrowthPeriod, GrowthPoint } from '../../../types/student'
@@ -70,7 +70,7 @@ export default function StudentGrowthPage() {
   const chart = <section aria-label="성장 그래프" aria-busy={isLoading || isRefreshing} onMouseLeave={() => setHovered(null)} className={`flex ${expanded ? 'min-h-[507px]' : 'h-[507px]'} min-w-0 flex-col gap-ds-20 rounded-ds-large border border-border-neutral-weak bg-background-neutral-default p-ds-24`}>
     <div className="flex items-center justify-between gap-ds-12">
       {expanded ? <div className="flex min-w-0 items-center gap-ds-16"><button type="button" aria-label="성장 리포트 요약으로 돌아가기" onClick={() => { setSearchParams({}); setSelectedAreas([]); setPeriod('3M'); setHovered(null) }} className="shrink-0 cursor-pointer rounded-ds-small focus-visible:outline-2 focus-visible:outline-border-brand-focus"><img src={chartBack} alt="" /></button><h2 className="text-h3 text-text-neutral-default">PROGRESS TRACKER·영역별 오류 감소 추이</h2></div>
-        : <><h2 className="text-h3 text-text-neutral-default">PROGRESS TRACKER</h2><Link to="?view=chart" className="group flex shrink-0 items-center gap-ds-4 text-body2-medium text-text-neutral-muted hover:text-text-neutral-subtle">전체 보기<span aria-hidden="true" className="flex size-ds-16 items-center justify-center"><img src={nextIcon} alt="" /></span></Link></>}
+        : <><h2 className="text-h3 text-text-neutral-default">PROGRESS TRACKER</h2><Link to="?view=chart" className="flex shrink-0 items-center gap-ds-4 rounded-[4px] text-body2-medium text-ds-gray-400 hover:text-ds-gray-500 focus-visible:text-ds-gray-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-border-brand-focus">전체 보기<span aria-hidden="true" className="relative size-ds-16 shrink-0"><span className="absolute top-[4.75px] left-[2.75px] h-[6.5px] w-[11.75px] -rotate-90 bg-current mask-center mask-no-repeat" style={{ maskImage: `url("${nextIcon}")` }} /></span></Link></>}
     </div>
     {expanded && <div className="flex flex-wrap items-center justify-between gap-ds-16">
       <div role="group" aria-label="그래프 영역 필터" className="flex flex-wrap gap-ds-8">
