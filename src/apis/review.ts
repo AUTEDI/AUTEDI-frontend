@@ -7,6 +7,8 @@ export type ReviewPage = { id: number; pageNumber: number; width: number; height
 export type Region = { pageId: number; x: number; y: number; width: number; height: number }
 
 export type FeedbackType = 'CORRECTION' | 'SUGGESTION'
+/** REPLACE: 원문 교체 제안, GUIDANCE: 내용 보완 안내(원문을 바꾸지 않음), REVIEW: 교사 확인 필요 */
+export type CorrectionAction = 'REPLACE' | 'GUIDANCE' | 'REVIEW'
 
 export type Correction = {
   id: number
@@ -26,6 +28,15 @@ export type Correction = {
   edit: { operation: 'INSERT' | 'DELETE' | 'REPLACE' | 'RESTRUCTURE'; text: string; position: 'BEFORE' | 'AFTER' | null } | null
   /** 서버가 원문 위치를 확신하지 못한 첨삭 */
   locationUncertain: boolean
+  action: CorrectionAction
+  /** grammar, spelling 등 문제 종류 */
+  issueKinds: string[]
+  /** 서버 검증 경고나 위치 불확실성 때문에 한 번 더 봐야 하는 첨삭 */
+  requiresReview: boolean
+  warnings: { code: string; message: string }[]
+  /** 선생님이 추천 문장을 고쳤는지 */
+  editedByTeacher: boolean
+  status: 'ACTIVE' | 'DELETED'
 }
 
 export type HighlightType = 'HIGHLIGHT' | 'UNDERLINE' | 'STRIKETHROUGH' | 'ARROW' | 'TEXTBOX' | 'CARET'
@@ -42,7 +53,20 @@ export type TeacherComment = {
   content: string
 }
 
-export type Review = { title: string; fileName: string; pages: ReviewPage[]; corrections: Correction[]; comments: TeacherComment[] }
+/** UNSAVED 저장 전, TEMP_SAVED 임시 저장, COMPLETED 최종 저장(이후 모든 수정이 막힌다) */
+export type SaveStatus = 'UNSAVED' | 'TEMP_SAVED' | 'COMPLETED'
+
+export type Review = {
+  /** 학습지 제목(업로드 때 지정) */
+  title: string
+  fileName: string
+  /** 학습지 ETag. 임시 저장·첨삭 완료·이어쓰기의 If-Match에 쓴다. */
+  worksheetEtag: string | null
+  saveStatus: SaveStatus
+  pages: ReviewPage[]
+  corrections: Correction[]
+  comments: TeacherComment[]
+}
 
 const record = (value: unknown) => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {})
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
@@ -78,6 +102,12 @@ function toCorrection(value: unknown): Correction | null {
           }
         : null,
     locationUncertain: item.locationUncertain === true,
+    action: item.action === 'GUIDANCE' || item.action === 'REVIEW' ? item.action : 'REPLACE',
+    issueKinds: Array.isArray(item.issueKinds) ? item.issueKinds.filter((kind): kind is string => typeof kind === 'string') : [],
+    requiresReview: item.requiresReview === true,
+    warnings: (Array.isArray(item.warnings) ? item.warnings : []).map(record).map((warning) => ({ code: text(warning.code), message: text(warning.message) })),
+    editedByTeacher: item.editedByTeacher === true,
+    status: item.status === 'DELETED' ? 'DELETED' : 'ACTIVE',
   }
 }
 
@@ -95,6 +125,32 @@ function toComment(value: unknown): TeacherComment | null {
     color: (typeof item.color === 'string' && COLORS.includes(item.color) ? item.color : 'RED') as CommentColor,
     regions: toRegions(item.regions),
     content: text(item.content),
+  }
+}
+
+function toReview(result: Record<string, unknown>): Review {
+  const worksheet = record(result.worksheet)
+  const pages = (Array.isArray(worksheet.pages) ? worksheet.pages : [])
+    .map(record)
+    .filter((page): page is ReviewPage => ['id', 'pageNumber', 'width', 'height'].every((key) => typeof page[key] === 'number'))
+    .sort((a, b) => a.pageNumber - b.pageNumber)
+  if (pages.length === 0) throw new ApiError('학습지 페이지를 찾을 수 없어요.')
+  const corrections = (Array.isArray(result.corrections) ? result.corrections : [])
+    .filter((item) => record(item).status !== 'DELETED')
+    .map(toCorrection)
+    .filter((item): item is Correction => item !== null)
+  const comments = (Array.isArray(result.comments) ? result.comments : [])
+    .map(toComment)
+    .filter((item): item is TeacherComment => item !== null)
+  const saveStatus = worksheet.saveStatus === 'TEMP_SAVED' || worksheet.saveStatus === 'COMPLETED' ? worksheet.saveStatus : 'UNSAVED'
+  return {
+    title: text(worksheet.title),
+    fileName: text(record(worksheet.file).name),
+    worksheetEtag: typeof worksheet.etag === 'string' ? worksheet.etag : null,
+    saveStatus,
+    pages,
+    corrections,
+    comments,
   }
 }
 
@@ -125,21 +181,51 @@ export async function getSavedReview(worksheetId: number, signal?: AbortSignal, 
   return toReview(review)
 }
 
-function toReview(result: Record<string, unknown>): Review {
-  const worksheet = record(result.worksheet)
-  const pages = (Array.isArray(worksheet.pages) ? worksheet.pages : [])
-    .map(record)
-    .filter((page): page is ReviewPage => ['id', 'pageNumber', 'width', 'height'].every((key) => typeof page[key] === 'number'))
-    .sort((a, b) => a.pageNumber - b.pageNumber)
-  if (pages.length === 0) throw new ApiError('학습지 페이지를 찾을 수 없어요.')
-  const corrections = (Array.isArray(result.corrections) ? result.corrections : [])
-    .filter((item) => record(item).status !== 'DELETED')
-    .map(toCorrection)
-    .filter((item): item is Correction => item !== null)
-  const comments = (Array.isArray(result.comments) ? result.comments : [])
-    .map(toComment)
-    .filter((item): item is TeacherComment => item !== null)
-  return { title: text(worksheet.title), fileName: text(record(worksheet.file).name), pages, corrections, comments }
+/** 임시 저장·첨삭 완료 결과: 새 학습지 ETag */
+const savedEtag = (value: unknown) => {
+  const etag = record(value).etag
+  return typeof etag === 'string' ? etag : null
+}
+
+/**
+ * 지금 편집 상태를 임시 저장한다. 새 학습지 ETag를 돌려준다.
+ * If-Match는 선택이라 보내지 않는다: 첨삭·수기 첨삭을 고치면 서버의 학습지 ETag도 바뀌는 것으로 보여,
+ * 화면을 처음 열 때 받은 ETag를 보내면 혼자 작업해도 412(다른 곳에서 바뀜)가 날 수 있다.
+ */
+export async function saveDraft(worksheetId: number): Promise<string | null> {
+  return savedEtag(
+    await request(
+      { method: 'post', url: `/api/v1/worksheets/${worksheetId}/save-draft`, headers: authHeader() },
+      '임시 저장하지 못했어요. 다시 시도해 주세요.',
+    ),
+  )
+}
+
+/**
+ * 첨삭을 최종 저장한다. 이후 이 학습지는 고칠 수 없다.
+ * worksheetEtag는 선생님이 화면에서 확인한 검토 스냅샷의 학습지 ETag다. 그 뒤 다른 곳에서 바뀌었으면 서버가 412로 막는다.
+ */
+export async function completeWorksheet(worksheetId: number, worksheetEtag: string | null): Promise<string | null> {
+  return savedEtag(
+    await request(
+      {
+        method: 'post',
+        url: `/api/v1/worksheets/${worksheetId}/complete`,
+        headers: { ...authHeader(), ...(worksheetEtag ? { 'If-Match': worksheetEtag } : {}) },
+      },
+      '첨삭을 완료하지 못했어요. 다시 시도해 주세요.',
+    ),
+  )
+}
+
+/** 마지막 임시 저장본으로 되돌려 이어서 고친다. 되돌린 검토 화면 데이터를 돌려준다. */
+export async function resumeWorksheet(worksheetId: number, worksheetEtag: string): Promise<Review> {
+  return toReview(record(
+    await request(
+      { method: 'post', url: `/api/v1/worksheets/${worksheetId}/resume`, headers: { ...authHeader(), 'If-Match': worksheetEtag } },
+      '임시 저장본을 불러오지 못했어요. 다시 시도해 주세요.',
+    ),
+  ))
 }
 
 const IMAGE_TIMEOUT_MS = 60000
@@ -200,6 +286,30 @@ export async function deleteCorrection(worksheetId: number, correction: Correcti
     },
     '첨삭을 삭제하지 못했어요. 다시 시도해 주세요.',
   )
+}
+
+/** 삭제한 AI 첨삭 목록. 검토 화면 조회에는 활성 첨삭만 오므로 따로 받는다. */
+export async function getDeletedCorrections(worksheetId: number): Promise<Correction[]> {
+  const result = record(
+    await request(
+      { method: 'get', url: `/api/v1/worksheets/${worksheetId}/corrections`, params: { status: 'DELETED' }, headers: authHeader() },
+      '삭제된 첨삭을 불러오지 못했어요.',
+    ),
+  )
+  return (Array.isArray(result.items) ? result.items : []).map(toCorrection).filter((item): item is Correction => item !== null)
+}
+
+/** 삭제한 첨삭을 되살린다. 되살린 첨삭(새 ETag 포함)을 돌려준다. */
+export async function restoreCorrection(worksheetId: number, correction: Correction): Promise<Correction> {
+  const result = await request(
+    {
+      method: 'post',
+      url: `/api/v1/worksheets/${worksheetId}/corrections/${correction.id}/restore`,
+      headers: { ...authHeader(), ...ifMatch(correction) },
+    },
+    '첨삭을 복원하지 못했어요. 다시 시도해 주세요.',
+  )
+  return toCorrection(result) ?? { ...correction, status: 'ACTIVE' }
 }
 
 /** 수기 첨삭을 저장한다. 표시 모양·색·위치는 저장 뒤 바꿀 수 없다. */

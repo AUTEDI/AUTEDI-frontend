@@ -1,5 +1,8 @@
 import { useRef, useState, type DragEvent } from 'react'
+import monitorIcon from '../../../assets/design-system/icon-monitor.svg'
+import qrCodeIcon from '../../../assets/design-system/icon-qr-code.svg'
 import uploadIcon from '../../../assets/design-system/upload.svg'
+import warningIcon from '../../../assets/design-system/icon-warning.svg'
 import ActionButton from '../../../components/common/ActionButton'
 
 export type FileDropzoneProps = {
@@ -17,8 +20,9 @@ export type FileDropzoneProps = {
   className?: string
 }
 
-const failureButton =
-  'rounded-ds-small border border-solid border-border-neutral-default bg-background-neutral-default px-ds-24 py-[6px] text-label2-semibold text-text-neutral-default hover:bg-background-neutral-weak focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand-focus'
+// PC·모바일에서 가져오기 카드. 누르거나(PC는 끌어다 놓아도) 고른다.
+const sourceCard =
+  'flex w-full flex-col items-center justify-center gap-ds-8 rounded-ds-medium border border-dashed border-border-brand-focus p-ds-24 transition-colors hover:bg-ds-blue-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand-focus'
 
 // 서버가 페이지 이미지로 바꿀 수 있는 사진 형식만 고르게 한다.
 const ACCEPT = 'image/jpeg,image/png'
@@ -84,20 +88,27 @@ export default function FileDropzone({
       <div
         role="alert"
         {...dropTarget}
-        className={`relative flex flex-col items-center justify-center overflow-clip rounded-ds-large bg-background-neutral-weak p-[36px] font-sans ${dragOutline} ${className}`}
+        className={`flex flex-col items-center justify-center overflow-clip rounded-ds-large bg-background-neutral-weak px-ds-24 py-[36px] font-sans ${dragOutline} ${className}`}
       >
         {fileInput}
-        <div className="flex flex-col items-center gap-ds-8 text-center">
-          <p className="text-h3 text-text-neutral-default">이미지 업로드에 실패했어요</p>
-          <p className="text-body2-regular text-text-neutral-muted">{error}</p>
-        </div>
-        <div className="absolute inset-x-0 bottom-[36px] flex justify-center gap-[99px]">
-          <button type="button" onClick={onDismissError} className={failureButton}>
-            취소
-          </button>
-          <button type="button" onClick={onRetry ?? openPicker} className={failureButton}>
-            재업로드 하기
-          </button>
+        <div className="flex flex-col items-center gap-ds-24">
+          <span className="flex size-[64px] items-center justify-center rounded-ds-medium bg-background-accent-error">
+            <img src={warningIcon} alt="" width={43.45} height={35.4} />
+          </span>
+          <div className="flex flex-col items-center gap-ds-32">
+            <div className="flex flex-col items-center gap-ds-8 text-center">
+              <p className="text-h3 text-text-neutral-default">이미지 업로드에 실패했어요</p>
+              <p className="text-body2-regular text-text-neutral-muted">{error}</p>
+            </div>
+            <div className="flex justify-center gap-ds-12">
+              <ActionButton size="md" variant="secondary" onClick={onDismissError}>
+                취소
+              </ActionButton>
+              <ActionButton size="md" onClick={onRetry ?? openPicker}>
+                재업로드
+              </ActionButton>
+            </div>
+          </div>
         </div>
       </div>
     )
@@ -127,35 +138,35 @@ export default function FileDropzone({
 
   return (
     <div
-      onClick={openPicker}
-      {...dropTarget}
-      className={`flex cursor-pointer flex-col items-center justify-center gap-ds-48 overflow-clip rounded-ds-large bg-background-brand-weak px-ds-24 py-[36px] font-sans ${dragOutline} ${className}`}
+      className={`flex flex-col items-center justify-center gap-ds-32 overflow-clip rounded-ds-large bg-background-neutral-weak px-ds-24 py-[36px] font-sans ${className}`}
     >
       {fileInput}
-      <button
-        type="button"
-        onClick={(event) => {
-          event.stopPropagation()
-          openPicker()
-        }}
-        className="flex flex-col items-center gap-ds-48 rounded-ds-medium focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-border-brand-focus"
-      >
-        {iconBox}
-        <span className="flex flex-col items-center gap-ds-8 text-center whitespace-nowrap">
-          <span className="text-h3 text-text-neutral-default">사진 또는 파일을 놓아주세요</span>
-          <span className="text-body2-regular text-text-neutral-muted">또는 클릭해서 여러 파일을 한 번에 선택하세요</span>
-        </span>
-      </button>
-      <button
-        type="button"
-        onClick={(event) => {
-          event.stopPropagation()
-          onQrUploadClick()
-        }}
-        className="text-body2-regular text-text-neutral-muted underline hover:text-text-neutral-default"
-      >
-        QR을 통해 모바일로 업로드
-      </button>
+      <div className="flex flex-col items-center gap-ds-8 text-center whitespace-nowrap">
+        <h2 className="text-h3 text-text-neutral-default">학생의 글을 업로드해주세요</h2>
+        <p className="text-body2-regular text-text-neutral-muted">파일을 가져올 기기를 선택해주세요.</p>
+      </div>
+      <div className="flex w-[508px] max-w-full flex-col gap-ds-20">
+        <div {...dropTarget} className={`rounded-ds-medium ${dragOutline}`}>
+          <button type="button" onClick={openPicker} className={`${sourceCard} ${dragging ? 'bg-ds-blue-100' : 'bg-ds-gray-50'}`}>
+            <span className="flex items-center gap-ds-4">
+              <span className="flex p-ds-8">
+                <img src={monitorIcon} alt="" width={20} height={20} />
+              </span>
+              <span className="text-label1-semibold text-text-brand-strong">PC에서 가져오기</span>
+            </span>
+            <span className="text-caption text-text-neutral-subtle">사진 또는 파일을 선택하거나 끌어다 놓으세요.</span>
+          </button>
+        </div>
+        <button type="button" onClick={onQrUploadClick} className={`${sourceCard} bg-ds-gray-50`}>
+          <span className="flex items-center gap-ds-4">
+            <span className="flex p-ds-8">
+              <img src={qrCodeIcon} alt="" width={20} height={20} />
+            </span>
+            <span className="text-label1-semibold text-text-brand-strong">모바일에서 가져오기</span>
+          </span>
+          <span className="text-caption text-text-neutral-subtle">QR 코드를 스캔해 사진 또는 파일을 업로드하세요.</span>
+        </button>
+      </div>
     </div>
   )
 }

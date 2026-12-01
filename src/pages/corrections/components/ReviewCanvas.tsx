@@ -99,8 +99,9 @@ function Mark({
     case 'arrow':
       return (
         <>
-          <span className={`absolute inset-x-0 top-1/2 -translate-y-1/2 ${line}`} />
-          <span className="absolute top-1/2 right-0 size-[8px] -translate-y-1/2 rotate-45 border-t-2 border-r-2 border-current" />
+          {/* 수기 첨삭은 한 줄로 긋고 그 줄을 영역 아래 끝으로 보므로 화살표도 아래 끝에 그린다. */}
+          <span className={`absolute inset-x-0 bottom-0 ${line}`} />
+          <span className="absolute right-0 bottom-0 size-[8px] translate-y-[calc(50%-1px)] rotate-45 border-t-2 border-r-2 border-current" />
         </>
       )
     case 'highlight':
@@ -166,6 +167,8 @@ const MIN_NOTE_FONT = 10
 // 메모 상자 높이 = 글자 크기 × 0.7. 흰 배경이 글자에 딱 붙고 메모가 박스 위 끝에 바짝 붙는다(아래 획은 상자 밖으로 조금 나간다).
 const NOTE_LINE_HEIGHT = 0.7
 const DEFAULT_NOTE_FONT = 12
+
+const average = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
 
 let measureCanvas: HTMLCanvasElement | null = null
 /** 메모 폭(px). 그리기 전에 겹침을 따지려고 글자 폭을 미리 잰다. */
@@ -243,12 +246,13 @@ type Gesture =
   | { type: 'pan'; clientX: number; clientY: number }
   | { type: 'move'; key: string; clientX: number; clientY: number; x0: number; y0: number; dx: number; dy: number; moved: boolean }
   | { type: 'note'; key: string; clientX: number; clientY: number; x0: number; y0: number; x: number; y: number; moved: boolean }
+  | { type: 'draft'; x0: number; y0: number; dx: number; dy: number }
 
 /** 메모의 왼쪽 위 자리(사진 기준 0~1). 옆 여백에 있으면 0보다 작거나 1보다 크다. */
 export type NotePosition = { x: number; y: number }
 
 export type ReviewCanvasProps = {
-  /** 저장본에서는 표시 선택·페이지 전환·확대만 허용한다. */
+  /** 저장본·최종 저장한 학습지: 표시 선택·페이지 전환·확대만 허용한다(도구 숨김, 표시 옮기기 불가). */
   readOnly?: boolean
   title: string
   /** 학생 이름. 없으면 학생 칸을 그리지 않는다. */
@@ -277,6 +281,10 @@ export type ReviewCanvasProps = {
   /** 사진에서 골라 둔, 아직 저장하지 않은 수기 첨삭 영역 */
   draft: { region: Region; tool: CommentTool } | null
   onDraw: (region: Region) => void
+  /** 그어 두고 아직 저장하지 않은 수기 첨삭에 입력 중인 수정 제안. 저장된 메모와 같은 크기·간격으로 미리 보여준다. */
+  draftText?: string
+  /** 그어 두고 아직 저장하지 않은 수기 첨삭 표시를 끌어 옮겼을 때 */
+  onDraftMove?: (region: Region) => void
   /** 선생님이 옮긴 메모 자리. 키는 'ai-{첨삭 ID}' 또는 'comment-{코멘트 ID}'다. 없으면 기본 자리에 둔다. */
   notePositions: Readonly<Record<string, NotePosition>>
   onNoteMove: (key: string, position: NotePosition) => void
@@ -284,7 +292,6 @@ export type ReviewCanvasProps = {
 
 /** 첨삭 검토 왼쪽: 페이지 목록과 첨삭 표시가 올라간 학습지 사진 */
 export default function ReviewCanvas({
-  readOnly = false,
   title,
   student,
   pages,
@@ -306,8 +313,11 @@ export default function ReviewCanvas({
   kind,
   draft,
   onDraw,
+  onDraftMove,
+  draftText = '',
   notePositions,
   onNoteMove,
+  readOnly = false,
 }: ReviewCanvasProps) {
   const photoRef = useRef<HTMLDivElement>(null)
   // 메모 위치와 이동 범위를 px로 계산하려고 사진 크기를 잰다. 확대(transform)와 상관없는 원래 크기다.
@@ -399,6 +409,21 @@ export default function ReviewCanvas({
     setGesture({ type: 'move', key, clientX: event.clientX, clientY: event.clientY, x0: x, y0: y, dx: 0, dy: 0, moved: false })
   }
 
+  // 수기 첨삭은 박스 대신 한 줄(선)로 긋고, 그 선을 박스 아래 끝으로 본다. 메모 글자 크기와 선에서 띄우는 거리는
+  // 이 학습지의 AI 첨삭 박스마다 AI 메모 공식(글자 = 박스 높이 × 0.7, 최소 10px / 메모 아래 끝 = 박스 아래 끝에서 박스 높이 × 0.7 위)으로 낸 값의 평균이다.
+  // 사진 크기를 따라 매번 다시 계산하므로 확대하면 AI 메모와 같이 커진다. AI 첨삭이 없으면 기본 12px 글자에 맞춘 박스로 계산한다.
+  const boxHeights = corrections.flatMap((correction) => (correction.locationUncertain ? [] : correction.regions.map((region) => region.height)))
+  const photoHeight = size.height || 1
+  const commentNoteFont = boxHeights.length
+    ? average(boxHeights.map((height) => Math.max(MIN_NOTE_FONT, height * photoHeight * NOTE_FONT_RATIO)))
+    : DEFAULT_NOTE_FONT
+  // 선에서 메모 아래 끝까지(px)
+  const commentNoteOffset = boxHeights.length
+    ? average(boxHeights.map((height) => height * photoHeight * (1 - NOTE_DROP_RATIO)))
+    : (DEFAULT_NOTE_FONT / NOTE_FONT_RATIO) * (1 - NOTE_DROP_RATIO)
+  // 선을 그을 때 만드는 영역 높이(사진 높이 대비). 선은 이 영역의 아래 끝이다.
+  const commentLineBox = boxHeights.length ? average(boxHeights) : DEFAULT_NOTE_FONT / NOTE_FONT_RATIO / photoHeight
+
   const caretBox = (x: number, y: number) => {
     const width = CARET_SIZE.width / (size.width || 1)
     const height = CARET_SIZE.height / (size.height || 1)
@@ -410,12 +435,17 @@ export default function ReviewCanvas({
       : tool === 'CARET'
         ? caretBox(gesture.x1, gesture.y1)
         : {
+            // 가로로 한 줄만 긋는다. 처음 누른 높이가 선이고, 영역은 그 선을 아래 끝으로 한 평균 박스 높이다.
             x: Math.min(gesture.x0, gesture.x1),
-            y: Math.min(gesture.y0, gesture.y1),
+            y: Math.max(0, gesture.y0 - commentLineBox),
             width: Math.abs(gesture.x1 - gesture.x0),
-            height: Math.abs(gesture.y1 - gesture.y0),
+            height: Math.min(gesture.y0, commentLineBox),
           }
-  const preview = readOnly ? null : drawRect ? { region: drawRect, tool: tool ?? 'UNDERLINE' } : draft?.region.pageId === page.id ? draft : null
+  // 그어 둔(저장 전) 표시를 끌고 있으면 옮긴 자리로 보여준다.
+  const movedDraft =
+    draft && gesture?.type === 'draft' ? { ...draft, region: { ...draft.region, x: draft.region.x + gesture.dx, y: draft.region.y + gesture.dy } } : draft
+  // 최종 저장한 학습지에서는 긋기·미리보기를 하지 않는다.
+  const preview = readOnly ? null : drawRect ? { region: drawRect, tool: tool ?? 'UNDERLINE' } : movedDraft?.region.pageId === page.id ? movedDraft : null
 
   // 메모: AI 첨삭은 고칠 말(삭제는 메모 없음), 수기 첨삭은 코멘트.
   // 기본 자리는 위치가 확실하면 표시 바로 위, 서버가 위치를 확신하지 못하면 사진 옆 여백이다.
@@ -464,7 +494,7 @@ export default function ReviewCanvas({
       select: () => onSelectComment(comment.id),
       uncertain: false,
       region,
-      fontSize: DEFAULT_NOTE_FONT,
+      fontSize: commentNoteFont,
     })
   })
   // 옆 여백 메모는 표시와 같은 높이에 두되 같은 쪽끼리 겹치지 않게 쌓는다.
@@ -521,10 +551,14 @@ export default function ReviewCanvas({
   const defaultPosition = (item: NoteItem): NotePosition => {
     if (!item.uncertain) {
       const placed = autoPlaced.get(item.key)
-      // 배치에 없는 메모(수기 첨삭, 나중에 생긴 첨삭)는 표시 바로 위에 둔다.
-      return placed
-        ? { x: placed.left / size.width, y: placed.top / size.height }
-        : { x: item.region.x, y: item.region.y - (item.fontSize * NOTE_LINE_HEIGHT + NOTE_SPACE) / size.height }
+      if (placed) return { x: placed.left / size.width, y: placed.top / size.height }
+      // 수기 첨삭 메모: 선(영역 아래 끝)에서 평균 거리만큼 띄워 그 위에 둔다. 예전에 박스로 저장된 것도 아래 끝을 선으로 본다.
+      if (item.key.startsWith('comment-')) {
+        const lineY = item.region.y + item.region.height
+        return { x: item.region.x, y: lineY - (commentNoteOffset + item.fontSize * NOTE_LINE_HEIGHT) / size.height }
+      }
+      // 배치에 없는 AI 메모(나중에 생긴 첨삭)는 표시 바로 위에 둔다.
+      return { x: item.region.x, y: item.region.y - (item.fontSize * NOTE_LINE_HEIGHT + NOTE_SPACE) / size.height }
     }
     const left = sideNotes.find((note) => note.key === item.key)?.side === 'left'
     return { x: left ? -(GUTTER - 4) / size.width : (size.width + 8) / size.width, y: (sideTops.get(item.key) ?? 0) / size.height }
@@ -540,7 +574,9 @@ export default function ReviewCanvas({
   const sideWidth = GUTTER - 12
   // 기본은 모두 진한 색이다. 무언가를 고르면 고른 것만 진하게 두고 나머지는 흐리게 한다.
   const hasSelection = selectedId !== null || selectedCommentId !== null
-  const dim = (selected: boolean) => (hasSelection && !selected ? 'opacity-40' : '')
+  // 수기 첨삭을 긋고 있거나 그어 두고 아직 저장하지 않았으면, 지금 쓰는 것에 집중하도록 다른 표시·메모를 모두 흐리게 한다.
+  const drafting = drawRect !== null || draft !== null
+  const dim = (selected: boolean) => (drafting || (hasSelection && !selected) ? 'opacity-40' : '')
   const gutter = items.some((item) => item.uncertain) ? GUTTER : 0
   // 양옆 메모 여백을 뺀 영역 안에 사진 비율을 지키며 가장 크게 들어가는 상자
   const photoStyle: CSSProperties = {
@@ -631,6 +667,10 @@ export default function ReviewCanvas({
               if (gesture.type === 'draw') {
                 const { x, y } = pointOf(event)
                 setGesture({ ...gesture, x1: x, y1: y })
+              } else if (gesture.type === 'draft') {
+                if (!draft) return
+                const { x, y } = pointOf(event)
+                setGesture({ ...gesture, ...limitShift([draft.region], x - gesture.x0, y - gesture.y0) })
               } else if (gesture.type === 'pan') {
                 movePan(event.clientX - gesture.clientX, event.clientY - gesture.clientY, zoom)
                 setGesture({ type: 'pan', clientX: event.clientX, clientY: event.clientY })
@@ -646,6 +686,7 @@ export default function ReviewCanvas({
                   y: clamp(gesture.y0 + (event.clientY - gesture.clientY) / rect.height, 0, 1 - NOTE_HEIGHT / (size.height || 1)),
                 })
               } else {
+                if (readOnly) return
                 const { x, y } = pointOf(event)
                 const moved = gesture.moved || Math.hypot(event.clientX - gesture.clientX, event.clientY - gesture.clientY) > DRAG_THRESHOLD
                 setGesture({ ...gesture, moved, ...limitShift(regionsOf(gesture.key), x - gesture.x0, y - gesture.y0) })
@@ -655,10 +696,12 @@ export default function ReviewCanvas({
               if (gesture?.type === 'draw') {
                 // 너무 작게 끈 것은 클릭으로 보고 무시한다. 삽입(∨)은 크기가 고정이라 누르기만 해도 놓는다.
                 if (drawRect && (tool === 'CARET' || drawRect.width > 0.01)) onDraw({ pageId: page.id, ...drawRect })
+              } else if (gesture?.type === 'draft') {
+                if (movedDraft && (gesture.dx || gesture.dy)) onDraftMove?.(movedDraft.region)
               } else if (gesture?.type === 'move') {
                 const isAi = gesture.key.startsWith('ai-')
                 const id = Number(gesture.key.slice(gesture.key.indexOf('-') + 1))
-                if (!gesture.moved) {
+                if (!gesture.moved || readOnly) {
                   if (isAi) onSelect(id)
                   else onSelectComment(id)
                 } else {
@@ -824,12 +867,36 @@ export default function ReviewCanvas({
                 </button>
               ))}
 
-              {/* 고르고 있거나 골라 둔 영역: 점선 상자와 그 도구 모양으로 미리 보여준다. */}
+              {/* 긋고 있거나 그어 둔 수기 첨삭: 그 도구 모양(선·화살표·∨)만 미리 보여준다. 그어 둔 것은 저장 전에도 끌어 옮길 수 있다. */}
               {preview && (
-                <span aria-hidden="true" className={`pointer-events-none absolute ${toneOf(kind)}`} style={regionStyle(preview.region)}>
-                  {/* ∨는 영역 자체가 모양이라 점선 상자를 겹치지 않는다. */}
-                  {preview.tool !== 'CARET' && <Mark shape="box" thick={false} dashed />}
+                <span
+                  aria-hidden="true"
+                  className={`absolute ${toneOf(kind)} ${!drawRect && onDraftMove ? 'cursor-move touch-none' : 'pointer-events-none'}`}
+                  style={regionStyle(preview.region)}
+                  onPointerDown={(event) => {
+                    if (drawRect || !onDraftMove || event.button !== 0) return
+                    // 새로 긋기(사진 틀의 pointerdown)로 넘어가지 않게 막고, 이어지는 움직임은 사진 틀이 받는다.
+                    event.stopPropagation()
+                    photoRef.current!.setPointerCapture(event.pointerId)
+                    const { x, y } = pointOf(event)
+                    setGesture({ type: 'draft', x0: x, y0: y, dx: 0, dy: 0 })
+                  }}
+                >
                   <Mark shape={SHAPE_BY_HIGHLIGHT[preview.tool]} thick />
+                  {/* 입력 중인 수정 제안: 저장된 수기 첨삭 메모와 같은 자리(선에서 평균 거리 위)·크기로 보여준다. */}
+                  {!drawRect && draftText.trim() && (
+                    <span
+                      className="pointer-events-none absolute left-0 flex items-center rounded-[4px] bg-[var(--opacity-white-a30)] px-ds-4 font-medium whitespace-nowrap"
+                      style={{
+                        bottom: commentNoteOffset,
+                        fontSize: commentNoteFont,
+                        lineHeight: NOTE_LINE_HEIGHT,
+                        height: commentNoteFont * NOTE_LINE_HEIGHT,
+                      }}
+                    >
+                      {draftText.trim()}
+                    </span>
+                  )}
                 </span>
               )}
               </>

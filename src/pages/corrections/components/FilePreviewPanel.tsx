@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import closeSelectedIcon from '../../../assets/design-system/thumbnail-close-selected.svg'
 import closeIcon from '../../../assets/design-system/thumbnail-close.svg'
+import ActionButton from '../../../components/common/ActionButton'
+import Modal from '../../../components/common/Modal'
 import PhotoViewer from './PhotoViewer'
 
 export type PreviewPage = { id: string; name: string; url: string }
@@ -20,6 +22,8 @@ const smallButton =
 export default function FilePreviewPanel({ pages, onAddFiles, onRemove, onClear, className = '' }: FilePreviewPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [selectedId, setSelectedId] = useState(pages[0]?.id)
+  // 전체 삭제는 되돌릴 수 없어 한 번 더 묻는다.
+  const [confirmClear, setConfirmClear] = useState(false)
   // 지운 쪽을 보고 있었다면 첫 쪽을 보여준다.
   const index = Math.max(0, pages.findIndex((page) => page.id === selectedId))
   const current = pages[index]
@@ -79,7 +83,7 @@ export default function FilePreviewPanel({ pages, onAddFiles, onRemove, onClear,
           <button type="button" onClick={() => inputRef.current?.click()} className={smallButton}>
             파일 추가
           </button>
-          <button type="button" onClick={onClear} className={smallButton}>
+          <button type="button" onClick={() => setConfirmClear(true)} className={smallButton}>
             전체 삭제
           </button>
         </div>
@@ -94,6 +98,28 @@ export default function FilePreviewPanel({ pages, onAddFiles, onRemove, onClear,
           onNext={index < pages.length - 1 ? () => setSelectedId(pages[index + 1].id) : undefined}
         />
       )}
+
+      <Modal open={confirmClear} onClose={() => setConfirmClear(false)} labelledBy="clear-files-title" variant="confirmation">
+        <div className="flex flex-col gap-ds-8 px-ds-48 py-ds-32 text-center">
+          <h2 id="clear-files-title" className="text-h3 text-text-neutral-default">전체 파일을 삭제하시겠어요?</h2>
+          <p className="text-body1-regular text-text-neutral-subtle">삭제 시에는 파일 업로드 화면으로 돌아가요</p>
+        </div>
+        <div className="flex gap-ds-12 px-ds-48 pt-ds-24 pb-ds-48">
+          <ActionButton size="md" variant="secondary" className="flex-1" onClick={() => setConfirmClear(false)}>
+            취소
+          </ActionButton>
+          <ActionButton
+            size="md"
+            className="flex-1"
+            onClick={() => {
+              setConfirmClear(false)
+              onClear()
+            }}
+          >
+            삭제
+          </ActionButton>
+        </div>
+      </Modal>
     </div>
   )
 }

@@ -8,6 +8,15 @@ export type GNBProps = Omit<ComponentPropsWithRef<'header'>, 'children'> & Accou
   user?: AuthUser | null
 }
 
+/** 이름의 첫 글자. 한자 확장·이모지처럼 두 코드 단위로 된 글자도 반으로 자르지 않게 문자소(보이는 글자) 단위로 자른다. */
+function firstCharacter(name: string) {
+  const trimmed = name.trim()
+  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
+    return new Intl.Segmenter('ko', { granularity: 'grapheme' }).segment(trimmed)[Symbol.iterator]().next().value?.segment ?? ''
+  }
+  return Array.from(trimmed)[0] ?? ''
+}
+
 export default function GNB({
   academyName = '학원명',
   userName = '접속자명',
@@ -66,7 +75,9 @@ export default function GNB({
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
       }}>
         <button ref={triggerRef} type="button" disabled={!user} aria-label={`${academy} | ${name} 계정 메뉴`} aria-haspopup="dialog" aria-expanded={isOpen} aria-controls={isOpen ? menuId : undefined} onClick={() => setOpen(value => !value)} className="flex min-w-0 max-w-full cursor-pointer items-center gap-ds-8 rounded-[4px] text-text-neutral-subtle focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-border-brand-focus disabled:cursor-default">
-          <span aria-hidden="true" className="size-ds-24 shrink-0 rounded-ds-full bg-background-brand-subtle" />
+          <span aria-hidden="true" className="flex size-ds-24 shrink-0 items-center justify-center overflow-clip rounded-ds-full bg-ds-gray-200 text-caption text-ds-gray-800">
+            {firstCharacter(name)}
+          </span>
           <span className="flex min-w-0 items-center gap-ds-4 text-label2-medium">
             <span className="min-w-0 truncate" title={academy}>
               <span className="sr-only">학원: </span>

@@ -13,8 +13,10 @@ type HistoryFilterBarProps = {
 }
 
 export default function HistoryFilterBar({ items, searchInput, onSearchInputChange, onSearch, filters, onFiltersChange }: HistoryFilterBarProps) {
-  const students = [...new Map(items.map(item => [item.student.id, item.student])).values()]
-  const teachers = [...new Map(items.map(item => [item.teacher.id, item.teacher])).values()]
+  // 학생·선생님이 없는(삭제·미지정) 학습지는 고를 항목에서 뺀다.
+  const people = (list: readonly Correction['student'][]) => [...new Map(list.filter(person => person.id).map(person => [person.id, person])).values()]
+  const students = people(items.map(item => item.student))
+  const teachers = people(items.map(item => item.teacher))
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-ds-24">

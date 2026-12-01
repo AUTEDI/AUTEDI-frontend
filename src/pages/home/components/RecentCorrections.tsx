@@ -3,9 +3,16 @@ import chevronRight from '../../../assets/design-system/a1a28.svg'
 import CorrectionList from '../../../components/correction/CorrectionList'
 import type { Correction } from '../../../types/correction'
 
-const RECENT_CORRECTION_LIMIT = 5
+export const RECENT_CORRECTION_LIMIT = 5
 
-export default function RecentCorrections({ items }: { items: readonly Correction[] }) {
+type RecentCorrectionsProps = {
+  items: readonly Correction[]
+  isLoading: boolean
+  error?: string
+  onReload: () => void
+}
+
+export default function RecentCorrections({ items, isLoading, error, onReload }: RecentCorrectionsProps) {
   return (
     <section aria-labelledby="recent-corrections-heading" className="flex flex-col gap-ds-24">
       <div className="flex items-center justify-between gap-ds-16">
@@ -27,6 +34,9 @@ export default function RecentCorrections({ items }: { items: readonly Correctio
         items={items.slice(0, RECENT_CORRECTION_LIMIT)}
         caption="최근 첨삭 이력 최대 5건"
         emptyMessage="최근 첨삭 이력이 존재하지 않아요"
+        isLoading={isLoading}
+        error={error}
+        onReload={onReload}
       />
     </section>
   )
