@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react'
 import { Link, Outlet, useNavigate, useParams } from 'react-router'
-import { getTeacher } from '../../apis/teachers'
 import backIcon from '../../assets/students/back.svg'
 import ActionButton from '../../components/common/ActionButton'
-import useScopedRequest from '../../hooks/useScopedRequest'
+import { invalidateTeacherLists } from '../../queries/invalidate'
+import { teacherProfileQuery } from '../../queries/queries'
+import useApiQuery from '../../queries/useApiQuery'
 import TeacherFormModal from './components/TeacherFormModal'
 import TeacherResignModal from './components/TeacherResignModal'
 import TeacherSuccessModal from './components/TeacherSuccessModal'
@@ -18,8 +19,7 @@ export default function TeacherDetailPage() {
 function TeacherDetailContent({ teacherId }: { teacherId: string }) {
   const navigate = useNavigate()
   const [modal, setModal] = useState<'edit' | 'resign' | 'saved' | 'resigned' | null>(null)
-  const load = useCallback((signal: AbortSignal) => getTeacher(teacherId, signal), [teacherId])
-  const { data: teacher, error, isLoading, reload, updateData } = useScopedRequest(`teacher:${teacherId}`, 'profile', load)
+  const { data: teacher, error, isLoading, reload, updateData } = useApiQuery(teacherProfileQuery(teacherId))
   const closeSuccess = useCallback(() => {
     if (modal === 'resigned') navigate('/teachers', { replace: true })
     else setModal(null)
@@ -38,8 +38,8 @@ function TeacherDetailContent({ teacherId }: { teacherId: string }) {
         </div>
       </header>
       <Outlet context={{ teacher } satisfies TeacherDetailContext} />
-      {modal === 'edit' && <TeacherFormModal mode="edit" teacher={teacher} onClose={() => setModal(null)} onSaved={value => { updateData(value); setModal('saved') }} />}
-      {modal === 'resign' && teacher.status !== 'RESIGNED' && <TeacherResignModal teacher={teacher} onClose={() => setModal(null)} onResigned={() => { updateData({ ...teacher, status: 'RESIGNED' }); setModal('resigned') }} />}
+      {modal === 'edit' && <TeacherFormModal mode="edit" teacher={teacher} onClose={() => setModal(null)} onSaved={value => { updateData(value); invalidateTeacherLists(); setModal('saved') }} />}
+      {modal === 'resign' && teacher.status !== 'RESIGNED' && <TeacherResignModal teacher={teacher} onClose={() => setModal(null)} onResigned={() => { updateData({ ...teacher, status: 'RESIGNED' }); invalidateTeacherLists(); setModal('resigned') }} />}
       {(modal === 'saved' || modal === 'resigned') && <TeacherSuccessModal resigned={modal === 'resigned'} onClose={closeSuccess} />}
     </>}
   </div>
