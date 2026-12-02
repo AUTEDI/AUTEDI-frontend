@@ -1,15 +1,14 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { getSavedReview } from '../../apis/review'
 import ActionButton from '../common/ActionButton'
 import ReviewCanvas from '../../pages/corrections/components/ReviewCanvas'
 import { loadPageImage } from '../../pages/corrections/pageImages'
-import useScopedRequest from '../../hooks/useScopedRequest'
+import { savedReviewQuery } from '../../queries/queries'
+import useApiQuery from '../../queries/useApiQuery'
 import SavedFeedbackPanel, { type SavedFeedbackSelection, type SavedFeedbackTab } from './SavedFeedbackPanel'
 
-export default function SavedWorksheetView({ scope, studentId, studentName = '학생', worksheetId, backTo }: { scope: string; studentId?: string; studentName?: string; worksheetId: number; backTo: string }) {
-  const load = useCallback((signal: AbortSignal) => getSavedReview(worksheetId, signal, studentId), [worksheetId, studentId])
-  const { data: review, error, isLoading, reload } = useScopedRequest(scope, `saved:${worksheetId}`, load)
+export default function SavedWorksheetView({ studentId, studentName = '학생', worksheetId, backTo }: { studentId?: string; studentName?: string; worksheetId: number; backTo: string }) {
+  const { data: review, error, isLoading, reload } = useApiQuery(savedReviewQuery(worksheetId, studentId))
   const [selectedPage, setSelectedPage] = useState<number | null>(null)
   const [image, setImage] = useState<{ pageId?: number; url?: string; error?: string }>({})
   const [retry, setRetry] = useState(0)
