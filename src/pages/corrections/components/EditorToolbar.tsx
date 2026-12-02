@@ -6,6 +6,8 @@ export type EditorToolbarProps = {
   tool: CommentTool | null
   kind: CommentKind
   onChange: (tool: CommentTool | null, kind: CommentKind) => void
+  /** 이미 선을 그어 둔(아직 저장하지 않은) 수기 첨삭이 있으면 true. 이때는 도구를 꺼 손 모드로 돌아가지 못한다. */
+  locked?: boolean
 }
 
 const COLOR = {
@@ -16,11 +18,13 @@ const COLOR = {
 /**
  * 수기 첨삭 표시 도구(밑줄·취소선·화살표·삽입).
  * 같은 도구를 누를 때마다 빨강 → 파랑 → 끄기 순서로 바뀌어, 도구와 색을 한 번에 고른다. 끄면 손 모드로 돌아간다.
+ * 이미 선을 그어 둔 상태(locked)에서는 끄지 않고 빨강 ↔ 파랑만 오간다. 손 모드로 돌아가려면 저장하거나 취소해야 한다.
  */
-export default function EditorToolbar({ tool, kind, onChange }: EditorToolbarProps) {
+export default function EditorToolbar({ tool, kind, onChange, locked = false }: EditorToolbarProps) {
   const press = (next: CommentTool) => {
     if (tool !== next) onChange(next, 'RED')
     else if (kind === 'RED') onChange(next, 'BLUE')
+    else if (locked) onChange(next, 'RED')
     else onChange(null, kind)
   }
 

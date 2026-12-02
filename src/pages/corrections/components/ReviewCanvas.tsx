@@ -616,7 +616,7 @@ export default function ReviewCanvas({
         </div>
         <div className="flex shrink-0 items-center gap-ds-8">
           <ZoomControl zoom={zoom} onZoomChange={setZoom} />
-          {!readOnly && <EditorToolbar tool={tool} kind={kind} onChange={onToolChange} />}
+          {!readOnly && <EditorToolbar tool={tool} kind={kind} onChange={onToolChange} locked={draft !== null} />}
         </div>
       </div>
 
