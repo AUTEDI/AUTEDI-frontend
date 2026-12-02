@@ -1,5 +1,8 @@
+import { queryOptions } from '@tanstack/react-query'
 import { getStudents } from '../../../apis/students'
 import { ApiError } from '../../../apis/client'
+import { queryClient } from '../../../queries/queryClient'
+import { PAGE_SIZE as LIST_PAGE_SIZE, queryKeys, studentListQuery } from '../../../queries/queries'
 import type { Student } from '../../../types/student'
 
 /** 학생 선택 칸에서 쓰는 학생 정보 */
@@ -9,74 +12,71 @@ export type StudentDirectory = {
   items: StudentOption[]
   /** 학원 학생을 모두 받았는지. 너무 많아 다 받지 못했으면 서버 검색을 쓴다. */
   complete: boolean
-  loadedAt: number
 }
 
 const PAGE_SIZE = 100
-const FALLBACK_PAGE_SIZE = 20
 /** 이보다 많으면 미리 다 받지 않고 서버 검색으로 찾는다. */
 const MAX_STUDENTS = 1000
-/** 이 시간이 지난 목록은 보여주면서 뒤에서 새로 받는다. */
-const FRESH_MS = 30_000
 
-type Entry = { data?: StudentDirectory; loading?: Promise<StudentDirectory> }
+const toOption = ({ id, name, grade, className }: StudentOption): StudentOption => ({ id, name, grade, className })
 
-/** 로그인 사용자 객체별 메모리 캐시. 새 로그인과 공유하지 않고 브라우저 저장소에도 남기지 않는다. */
-const entries = new WeakMap<object, Entry>()
-
-async function fetchAll(): Promise<StudentDirectory> {
+async function fetchAll(signal: AbortSignal): Promise<StudentDirectory> {
   let size = PAGE_SIZE
   const items: StudentOption[] = []
   for (let page = 0; items.length < MAX_STUDENTS; page += 1) {
     let list
     try {
-      list = await getStudents({ page, size })
+      list = await getStudents({ page, size }, signal)
     } catch (error) {
       // 서버가 큰 페이지 크기를 받지 않으면 목록 화면과 같은 크기로 다시 받는다.
-      if (page === 0 && size !== FALLBACK_PAGE_SIZE && error instanceof ApiError && error.status === 400) {
-        size = FALLBACK_PAGE_SIZE
+      if (page === 0 && size !== LIST_PAGE_SIZE && error instanceof ApiError && error.status === 400) {
+        size = LIST_PAGE_SIZE
         page = -1
         continue
       }
       throw error
     }
-    items.push(...list.items.map(({ id, name, grade, className }) => ({ id, name, grade, className })))
-    if (!list.hasNext) return { items, complete: true, loadedAt: Date.now() }
+    items.push(...list.items.map(toOption))
+    if (!list.hasNext) return { items, complete: true }
   }
-  return { items, complete: false, loadedAt: Date.now() }
+  return { items, complete: false }
 }
 
-/** 지금 가진 학생 목록. 없으면 undefined. */
-export function peekStudentDirectory(owner: object | null): StudentDirectory | undefined {
-  return owner ? entries.get(owner)?.data : undefined
+/** 학생 관리 화면에서 이미 받은 전체 목록(조건 없음)이 한 번에 다 들어 있으면 그것을 먼저 쓴다. */
+function fromStudentList(): StudentDirectory | undefined {
+  const pages = queryClient.getQueryData(studentListQuery({ page: 0, size: LIST_PAGE_SIZE }).queryKey)?.pages
+  if (!pages?.length || pages.at(-1)!.hasNext) return undefined
+  return { items: pages.flatMap(page => page.items).map(toOption), complete: true }
 }
 
-/** 서버 검색으로 새로 찾은 학생을 받아 둔 목록에 더한다. 목록이 없으면 그대로 둔다. */
-export function addToStudentDirectory(owner: object | null, students: StudentOption[]): StudentDirectory | undefined {
-  const entry = owner ? entries.get(owner) : undefined
-  if (!entry?.data) return undefined
-  const known = new Set(entry.data.items.map(student => student.id))
-  const added = students.filter(student => !known.has(student.id)).map(({ id, name, grade, className }) => ({ id, name, grade, className }))
-  if (added.length) entry.data = { ...entry.data, items: [...entry.data.items, ...added] }
-  return entry.data
-}
+/**
+ * 학생 선택 칸이 미리 받아 두는 학원 학생 전체 목록.
+ * 학생 목록과 같은 캐시(queryKeys.students 아래)에 있어 학생을 등록·수정하면 함께 새로 받는다.
+ */
+export const studentDirectoryQuery = () => queryOptions({
+  queryKey: queryKeys.studentDirectory,
+  queryFn: ({ signal }) => fetchAll(signal),
+  initialData: fromStudentList,
+  initialDataUpdatedAt: () => queryClient.getQueryState(studentListQuery({ page: 0, size: LIST_PAGE_SIZE }).queryKey)?.dataUpdatedAt,
+})
 
-/** 학생 목록을 받아 둔다. 같은 사용자가 동시에 불러도 요청은 한 번만 보낸다. */
-export function loadStudentDirectory(owner: object | null): Promise<StudentDirectory> {
-  if (!owner) return Promise.reject(new ApiError('로그인이 필요해요.'))
-  const entry = entries.get(owner) ?? {}
-  entries.set(owner, entry)
-  if (entry.data && Date.now() - entry.data.loadedAt < FRESH_MS) return Promise.resolve(entry.data)
-  entry.loading ??= fetchAll()
-    .then(data => {
-      entry.data = data
-      return data
-    })
-    .finally(() => {
-      entry.loading = undefined
-    })
-  return entry.loading
-}
+/** 받아 둔 목록에 없어 서버에서 이름으로 찾는다. 찾은 학생은 받아 둔 목록에도 넣어 다음부터 바로 찾게 한다. */
+export const studentSearchQuery = (keyword: string) => queryOptions({
+  queryKey: queryKeys.studentSearch(keyword),
+  queryFn: async ({ signal }) => {
+    const { items } = await getStudents({ keyword, page: 0, size: LIST_PAGE_SIZE }, signal)
+    const found = items.map(toOption)
+    const key = queryKeys.studentDirectory
+    const directory = queryClient.getQueryData<StudentDirectory>(key)
+    if (directory && found.length) {
+      const known = new Set(directory.items.map(student => student.id))
+      const added = found.filter(student => !known.has(student.id))
+      // 받은 시각은 그대로 두어, 원래 목록이 오래되면 새로 받게 한다.
+      if (added.length) queryClient.setQueryData(key, { ...directory, items: [...directory.items, ...added] }, { updatedAt: queryClient.getQueryState(key)?.dataUpdatedAt })
+    }
+    return found
+  },
+})
 
 const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'
 const JONG = ['', 'ㄱ', 'ㄲ', 'ㄳ', 'ㄴ', 'ㄵ', 'ㄶ', 'ㄷ', 'ㄹ', 'ㄺ', 'ㄻ', 'ㄼ', 'ㄽ', 'ㄾ', 'ㄿ', 'ㅀ', 'ㅁ', 'ㅂ', 'ㅄ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ']
