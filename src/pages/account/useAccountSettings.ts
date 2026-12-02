@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router'
 import { updateAcademyName } from '../../apis/academy'
 import { ApiError } from '../../apis/client'
 import { changeMyPassword, updateMyName } from '../../apis/users'
+import { queryClient } from '../../queries/queryClient'
+import { queryKeys } from '../../queries/queries'
 import { useAuthStore } from '../../stores/useAuthStore'
 import type { AuthUser } from '../../types/auth'
 import { accountDraft, validateAccount, type AccountDraft, type AccountErrors } from './accountValidation'
@@ -51,6 +53,8 @@ export default function useAccountSettings(user: AuthUser) {
 
     function commitProfile() {
       useAuthStore.setState({ user: savedUser })
+      // 다음에 계정 화면을 열 때 캐시된 이전 이름이 보이지 않게 맞춰 둔다.
+      queryClient.setQueryData(queryKeys.accountProfile, savedUser)
       setOriginal(savedUser)
     }
 
