@@ -1,12 +1,12 @@
 import { useEffect, useId, useState } from 'react'
 import { getStudents } from '../../../apis/students'
+import { useAuthStore } from '../../../stores/useAuthStore'
 import errorIcon from '../../../assets/design-system/004b0.svg'
 import checkIcon from '../../../assets/design-system/filter-check.svg'
 import searchIcon from '../../../assets/design-system/search-default.svg'
-import type { Student } from '../../../types/student'
+import { addToStudentDirectory, filterStudents, loadStudentDirectory, peekStudentDirectory, type StudentDirectory, type StudentOption } from './studentDirectory'
 
-/** 학생 선택 칸에서 쓰는 학생 정보 */
-export type StudentOption = Pick<Student, 'id' | 'name' | 'grade' | 'className'>
+export type { StudentOption } from './studentDirectory'
 
 export type StudentSearchFieldProps = {
   label: string
@@ -16,9 +16,14 @@ export type StudentSearchFieldProps = {
   error?: string
 }
 
-const SEARCH_DELAY_MS = 250
+/** 받아 둔 목록에서 못 찾았을 때 쓰는 서버 검색 대기 시간 */
+const SEARCH_DELAY_MS = 150
 
-/** 학생 이름을 입력하면 우리 학원 학생을 찾아 아래 목록에서 고르게 한다. */
+/**
+ * 학생 이름을 입력하면 우리 학원 학생을 찾아 아래 목록에서 고르게 한다.
+ * 화면을 열 때 학원 학생 목록을 미리 받아 두고, 입력할 때마다 서버를 부르지 않고 바로 거른다.
+ * 받아 둔 목록에 없거나(화면을 연 뒤 추가된 학생 등), 목록을 아직 못 받았거나, 학생이 너무 많으면 서버 검색으로 찾는다.
+ */
 export default function StudentSearchField({ label, value, onValueChange, error }: StudentSearchFieldProps) {
   const id = useId()
   const listId = `${id}-list`
@@ -28,20 +33,44 @@ export default function StudentSearchField({ label, value, onValueChange, error 
   // 검색 결과는 그 결과를 받은 검색어와 함께 둔다. 검색어가 바뀌면 새 결과가 올 때까지 이전 결과를 보여주거나 고르지 않는다.
   const [found, setFound] = useState<{ keyword: string; items: StudentOption[]; failed: boolean }>({ keyword: '', items: [], failed: false })
   const [active, setActive] = useState(0)
+  const user = useAuthStore(state => state.user)
+  const [directory, setDirectory] = useState<{ owner: object | null; data?: StudentDirectory }>(() => ({ owner: user, data: peekStudentDirectory(user) }))
   const keyword = query.trim()
-  const current = found.keyword === keyword
-  const results = current ? found.items : []
-  const status: 'loading' | 'error' | 'idle' = !current ? 'loading' : found.failed ? 'error' : 'idle'
+  const local = directory.owner === user && directory.data?.complete ? directory.data : undefined
+  const localResults = local ? filterStudents(local.items, keyword) : []
+  // 받아 둔 목록에서 찾으면 바로 보여주고, 못 찾았을 때만 서버에 한 번 더 물어본다.
+  const needServer = localResults.length === 0
+  const current = !needServer || found.keyword === keyword
+  const results = !needServer ? localResults : current ? found.items : []
+  const status: 'loading' | 'error' | 'idle' = !current ? 'loading' : needServer && found.failed ? 'error' : 'idle'
 
-  // 입력이 잠시 멈추면 검색한다. 이미 고른 학생 이름 그대로면 다시 찾지 않는다.
+  // 화면을 열자마자 학생 목록을 받아 둔다. 받아 둔 목록이 있으면 먼저 보여주고 뒤에서 새로 받는다.
   useEffect(() => {
-    if (!open || !keyword || keyword === value?.name) return
+    let alive = true
+    loadStudentDirectory(user)
+      .then(data => {
+        if (alive) setDirectory({ owner: user, data })
+      })
+      .catch(() => {
+        // 목록을 못 받아도 입력할 때 서버 검색으로 찾을 수 있다.
+      })
+    return () => {
+      alive = false
+    }
+  }, [user])
+
+  // 받아 둔 목록에서 못 찾으면 입력이 잠시 멈출 때 서버에서 찾는다. 이미 고른 학생 이름 그대로면 다시 찾지 않는다.
+  useEffect(() => {
+    if (!needServer || !open || !keyword || keyword === value?.name) return
     const controller = new AbortController()
     const timer = setTimeout(() => {
       getStudents({ keyword, page: 0, size: 20 }, controller.signal)
         .then(({ items }) => {
           setFound({ keyword, items, failed: false })
           setActive(0)
+          // 새로 찾은 학생은 받아 둔 목록에도 넣어 다음부터 바로 찾게 한다.
+          const merged = items.length ? addToStudentDirectory(user, items) : undefined
+          if (merged) setDirectory({ owner: user, data: merged })
         })
         .catch(() => {
           if (!controller.signal.aborted) setFound({ keyword, items: [], failed: true })
@@ -51,7 +80,7 @@ export default function StudentSearchField({ label, value, onValueChange, error 
       clearTimeout(timer)
       controller.abort()
     }
-  }, [keyword, open, value?.name])
+  }, [keyword, needServer, open, user, value?.name])
 
   const choose = (student: StudentOption) => {
     onValueChange(student)
@@ -82,6 +111,7 @@ export default function StudentSearchField({ label, value, onValueChange, error 
           placeholder="학생 이름을 입력해주세요."
           onChange={(event) => {
             setQuery(event.target.value)
+            setActive(0)
             setOpen(true)
             if (value) onValueChange(null)
           }}
