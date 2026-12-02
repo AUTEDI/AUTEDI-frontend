@@ -1,30 +1,29 @@
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router'
-import { deleteStudent, getStudent } from '../../../apis/students'
+import { deleteStudent } from '../../../apis/students'
 import backIcon from '../../../assets/students/back.svg'
 import plusIcon from '../../../assets/design-system/student-add.svg'
 import ActionButton from '../../../components/common/ActionButton'
 import { useAuthStore } from '../../../stores/useAuthStore'
-import type { Student } from '../../../types/student'
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal'
-import { studentListCache } from '../studentListCache'
-import useStudentRequest from './useStudentRequest'
+import { invalidateStudentLists } from '../../../queries/invalidate'
+import { studentProfileQuery } from '../../../queries/queries'
+import useApiQuery from '../../../queries/useApiQuery'
 import type { StudentDetailContext } from './studentDetailContext'
 
 export default function StudentDetailPage() {
   const { studentId = '' } = useParams()
   const validId = /^[1-9]\d*$/.test(studentId) && Number.isSafeInteger(Number(studentId))
-  const load = useCallback((signal: AbortSignal) => getStudent(studentId, signal), [studentId])
   // 잘못된 주소는 요청을 보내지 않고 아래 안내만 표시한다.
-  return validId ? <StudentDetailContent key={studentId} studentId={studentId} load={load} /> : <div className="p-ds-48"><p className="mb-ds-16 text-body1-medium">올바른 학생 주소가 아니에요.</p><Link to="/students" className="text-text-brand-strong">학생 목록으로 돌아가기</Link></div>
+  return validId ? <StudentDetailContent key={studentId} studentId={studentId} /> : <div className="p-ds-48"><p className="mb-ds-16 text-body1-medium">올바른 학생 주소가 아니에요.</p><Link to="/students" className="text-text-brand-strong">학생 목록으로 돌아가기</Link></div>
 }
 
-function StudentDetailContent({ studentId, load }: { studentId: string; load: (signal: AbortSignal) => Promise<Student> }) {
+function StudentDetailContent({ studentId }: { studentId: string }) {
   const navigate = useNavigate()
   const user = useAuthStore(state => state.user)
   const canDeleteStudent = user?.role === 'DIRECTOR'
   const [deleteOpen, setDeleteOpen] = useState(false)
-  const { data: student, error, isLoading, reload, updateData } = useStudentRequest(studentId, 'profile', load)
+  const { data: student, error, isLoading, reload, updateData } = useApiQuery(studentProfileQuery(studentId))
   const tabs = [{ to: `/students/${studentId}`, label: '성장 리포트', end: true }, { to: `/students/${studentId}/worksheets`, label: '첨삭 결과물' }, { to: `/students/${studentId}/info`, label: '학생 정보' }]
   return (
     <div className="flex min-h-full min-w-0 flex-col gap-ds-40 bg-background-neutral-default py-ds-40 pr-[calc(120px+var(--spacing-48))] pl-ds-48 max-xl:pr-ds-48 max-sm:px-ds-24">
@@ -56,7 +55,7 @@ function StudentDetailContent({ studentId, load }: { studentId: string; load: (s
             await deleteStudent(studentId, signal)
           }}
           onDeleted={() => {
-            studentListCache.invalidate(user)
+            invalidateStudentLists()
             navigate('/students', { replace: true })
           }}>
           <p>기존 첨삭·메모·인사이트는 보존돼요.</p>

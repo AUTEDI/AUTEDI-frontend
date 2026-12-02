@@ -1,41 +1,31 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { generateStudentInsights, getStudentInsights } from '../../../apis/studentInsights'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { generateStudentInsights } from '../../../apis/studentInsights'
+import { queryKeys, studentInsightsQuery } from '../../../queries/queries'
+import useApiQuery, { errorMessage } from '../../../queries/useApiQuery'
 import { useAuthStore } from '../../../stores/useAuthStore'
 import type { AuthUser } from '../../../types/auth'
-import useStudentRequest from './useStudentRequest'
+
+const ownerOf = (user: AuthUser | null) => user ? `${user.academyId}:${user.userId}` : ''
 
 export default function useStudentInsights(studentId: string) {
-  const owner = useAuthStore(state => state.user)
-  const load = useCallback((signal: AbortSignal) => getStudentInsights(studentId, signal), [studentId])
-  const resource = useStudentRequest(studentId, 'insights', load)
-  const controllerRef = useRef<AbortController | null>(null)
-  const [generation, setGeneration] = useState<{ owner: AuthUser | null; studentId: string; busy: boolean; error?: string } | null>(null)
-  const currentGeneration = generation?.owner === owner && generation.studentId === studentId ? generation : null
+  const queryClient = useQueryClient()
+  const resource = useApiQuery(studentInsightsQuery(studentId))
+  const generation = useMutation({
+    mutationFn: () => generateStudentInsights(studentId),
+    // 생성하는 동안 다른 계정으로 바뀌었으면 결과를 캐시에 넣지 않는다.
+    onMutate: () => ownerOf(useAuthStore.getState().user),
+    onSuccess: (data, _variables, owner) => {
+      if (ownerOf(useAuthStore.getState().user) === owner) queryClient.setQueryData(queryKeys.studentInsights(studentId), data)
+    },
+  })
 
-  useEffect(() => () => {
-    controllerRef.current?.abort()
-    controllerRef.current = null
-  }, [studentId, owner])
-
-  async function generate() {
-    if (controllerRef.current || resource.isLoading || resource.isRefreshing || !resource.data) return
-    const controller = new AbortController()
-    controllerRef.current = controller
-    setGeneration({ owner, studentId, busy: true })
-    try {
-      const data = await generateStudentInsights(studentId, controller.signal)
-      if (!controller.signal.aborted && useAuthStore.getState().user === owner) {
-        resource.updateData(data)
-        setGeneration({ owner, studentId, busy: false })
-      }
-    } catch (error) {
-      if (!controller.signal.aborted && useAuthStore.getState().user === owner) {
-        setGeneration({ owner, studentId, busy: false, error: error instanceof Error ? error.message : 'AI 인사이트를 생성하지 못했어요.' })
-      }
-    } finally {
-      if (controllerRef.current === controller) controllerRef.current = null
-    }
+  function generate() {
+    if (generation.isPending || resource.isLoading || resource.isRefreshing || !resource.data) return
+    generation.mutate()
   }
 
-  return { ...resource, generate, isGenerating: currentGeneration?.busy === true, generationError: currentGeneration?.error }
+  return {
+    ...resource, generate, isGenerating: generation.isPending,
+    generationError: generation.isError ? errorMessage(generation.error, 'AI 인사이트를 생성하지 못했어요.') : undefined,
+  }
 }

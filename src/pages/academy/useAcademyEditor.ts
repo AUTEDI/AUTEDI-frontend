@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAuthStore } from '../../stores/useAuthStore'
 import type { AcademySettings } from '../../types/academy'
-import { studentListCache } from '../students/studentListCache'
+import { queryClient } from '../../queries/queryClient'
+import { queryKeys } from '../../queries/queries'
 import { academyDraft, hasAcademyChanges, type AcademyDraft } from './academyDraft'
 import saveAcademyDraft from './saveAcademyDraft'
 
@@ -43,7 +44,9 @@ export default function useAcademyEditor(initial: AcademySettings) {
           controller.signal.throwIfAborted()
         }
         partiallySaved = true
-        studentListCache.invalidate(owner)
+        // 학년·반 이름이 바뀌면 학생 목록·필터와 학생 등록 창의 선택지도 바뀐다.
+        queryClient.setQueryData(queryKeys.academySettings, persisted)
+        void queryClient.invalidateQueries({ queryKey: queryKeys.students })
         setSaved(persisted)
         setDraft(next)
       })
