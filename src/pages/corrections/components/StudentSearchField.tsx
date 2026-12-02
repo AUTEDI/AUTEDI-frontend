@@ -42,7 +42,8 @@ export default function StudentSearchField({ label, value, onValueChange, error 
   const needServer = localResults.length === 0
   const current = !needServer || found.keyword === keyword
   const results = !needServer ? localResults : current ? found.items : []
-  const status: 'loading' | 'error' | 'idle' = !current ? 'loading' : needServer && found.failed ? 'error' : 'idle'
+  // 받아 둔 목록이 있으면 추가 서버 검색이 실패해도 오류 대신 '일치하는 학생이 없어요'로 보여준다.
+  const status: 'loading' | 'error' | 'idle' = !current ? 'loading' : !local && found.failed ? 'error' : 'idle'
 
   // 화면을 열자마자 학생 목록을 받아 둔다. 받아 둔 목록이 있으면 먼저 보여주고 뒤에서 새로 받는다.
   useEffect(() => {
