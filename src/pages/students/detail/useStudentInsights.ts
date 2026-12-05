@@ -14,8 +14,13 @@ export default function useStudentInsights(studentId: string) {
     mutationFn: () => generateStudentInsights(studentId),
     // 생성하는 동안 다른 계정으로 바뀌었으면 결과를 캐시에 넣지 않는다.
     onMutate: () => ownerOf(useAuthStore.getState().user),
-    onSuccess: (data, _variables, owner) => {
-      if (ownerOf(useAuthStore.getState().user) === owner) queryClient.setQueryData(queryKeys.studentInsights(studentId), data)
+    onSuccess: async (data, _variables, owner) => {
+      const sameOwner = () => ownerOf(useAuthStore.getState().user) === owner
+      if (!sameOwner()) return
+      // 생성 전에 시작된 조회가 늦게 끝나 새 인사이트를 이전 값으로 덮어쓰지 않게 먼저 취소한다.
+      const queryKey = queryKeys.studentInsights(studentId)
+      await queryClient.cancelQueries({ queryKey, exact: true })
+      if (sameOwner()) queryClient.setQueryData(queryKey, data)
     },
   })
 

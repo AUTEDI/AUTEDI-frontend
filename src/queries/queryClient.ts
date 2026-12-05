@@ -17,12 +17,14 @@ export const queryClient = new QueryClient({
       staleTime: 30_000,
       gcTime: 10 * 60_000,
       retry: shouldRetry,
+      // 오프라인이어도 요청을 보내 실패를 오류로 보여준다. 기본값('online')은 연결될 때까지 로딩만 보여준다.
+      networkMode: 'always',
     },
-    mutations: { retry: false },
+    mutations: { retry: false, networkMode: 'always' },
   },
 })
 
-const ownerKey = (user: AuthUser | null) => user ? `${user.academyId}:${user.userId}` : ''
+export const ownerKey = (user: AuthUser | null) => user ? `${user.academyId}:${user.userId}` : ''
 let currentOwner = ownerKey(useAuthStore.getState().user)
 
 // 로그아웃하거나 다른 계정으로 바뀌면 이전 계정의 캐시를 모두 버린다. 프로필 수정처럼 같은 계정의 객체만 바뀐 경우는 유지한다.
