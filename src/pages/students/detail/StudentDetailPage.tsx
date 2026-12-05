@@ -7,7 +7,8 @@ import ActionButton from '../../../components/common/ActionButton'
 import { useAuthStore } from '../../../stores/useAuthStore'
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal'
 import { invalidateStudentLists } from '../../../queries/invalidate'
-import { studentProfileQuery } from '../../../queries/queries'
+import { queryKeys, studentProfileQuery } from '../../../queries/queries'
+import { queryClient } from '../../../queries/queryClient'
 import useApiQuery from '../../../queries/useApiQuery'
 import type { StudentDetailContext } from './studentDetailContext'
 
@@ -33,6 +34,8 @@ function StudentDetailContent({ studentId }: { studentId: string }) {
       {isLoading ? <p role="status" className="py-ds-48 text-center text-body2-regular text-text-neutral-subtle">학생 정보를 불러오는 중이에요.</p> : !student ? (
         <div className="flex flex-col items-start gap-ds-16"><p role="alert" className="text-body1-medium text-text-accent-red">{error || '학생을 찾을 수 없어요.'}</p><ActionButton variant="secondary" onClick={reload}>다시 불러오기</ActionButton></div>
       ) : <>
+        {/* 이전에 받은 정보는 보여주되, 새로 받기에 실패했으면 알려 준다. */}
+        {error && <div className="flex flex-wrap items-center gap-ds-12"><p role="alert" className="text-body2-regular text-text-accent-red">{error}</p><ActionButton variant="secondary" onClick={reload}>다시 불러오기</ActionButton></div>}
         <header>
           <div className="flex items-center gap-ds-12 py-ds-20">
             <span aria-hidden="true" className="flex size-ds-36 shrink-0 items-center justify-center rounded-ds-full bg-ds-blue-100 text-body1-medium text-icon-brand-strong">{Array.from(student.name)[0]}</span>
@@ -57,6 +60,8 @@ function StudentDetailContent({ studentId }: { studentId: string }) {
           onDeleted={() => {
             invalidateStudentLists()
             navigate('/students', { replace: true })
+            // 퇴원한 학생의 상세 캐시(프로필·리포트 등)는 다시 쓰이지 않도록 버린다.
+            queryClient.removeQueries({ queryKey: queryKeys.student(studentId) })
           }}>
           <p>기존 첨삭·메모·인사이트는 보존돼요.</p>
         </DeleteConfirmationModal>}

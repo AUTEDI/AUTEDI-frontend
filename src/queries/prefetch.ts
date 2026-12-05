@@ -1,6 +1,5 @@
 import { studentDirectoryQuery } from '../pages/corrections/components/studentDirectory'
 import { useAuthStore } from '../stores/useAuthStore'
-import type { Student } from '../types/student'
 import { queryClient } from './queryClient'
 import { academySettingsQuery, PAGE_SIZE, recentWorksheetsQuery, studentGrowthQuery, studentInsightsQuery, studentListQuery, studentProfileQuery, teacherListQuery, teacherProfileQuery, teacherWorksheetsQuery, worksheetHistoryQuery } from './queries'
 
@@ -27,12 +26,12 @@ export function prefetchTeachers() {
   void queryClient.prefetchQuery(teacherListQuery({ page: 0, size: PAGE_SIZE }))
 }
 
-/** 목록에서 받은 학생 정보를 상세 머리글에 먼저 쓰고(오래된 것으로 표시), 상세 정보는 새로 받는다. */
-export function prefetchStudent(student: Student) {
-  const studentId = student.id
-  const profile = studentProfileQuery(studentId)
-  if (queryClient.getQueryData(profile.queryKey) === undefined) queryClient.setQueryData(profile.queryKey, student, { updatedAt: 0 })
-  void queryClient.prefetchQuery(profile)
+/**
+ * 학생 상세 화면의 데이터를 미리 받는다.
+ * 목록의 학생 정보로 상세 캐시를 채우지 않는다. 편집 창이 그 값으로 열리면 다른 사람이 바꾼 정보를 덮어쓸 수 있다.
+ */
+export function prefetchStudent(studentId: string) {
+  void queryClient.prefetchQuery(studentProfileQuery(studentId))
   void queryClient.prefetchQuery(studentGrowthQuery(studentId, '3M'))
   void queryClient.prefetchQuery(studentInsightsQuery(studentId))
 }
