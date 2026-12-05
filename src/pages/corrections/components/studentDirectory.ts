@@ -44,7 +44,10 @@ async function fetchAll(signal: AbortSignal): Promise<StudentDirectory> {
 
 /** 학생 관리 화면에서 이미 받은 전체 목록(조건 없음)이 한 번에 다 들어 있으면 그것을 먼저 쓴다. */
 function fromStudentList(): StudentDirectory | undefined {
-  const pages = queryClient.getQueryData(studentListQuery({ page: 0, size: LIST_PAGE_SIZE }).queryKey)?.pages
+  const listKey = studentListQuery({ page: 0, size: LIST_PAGE_SIZE }).queryKey
+  // 학생을 등록·수정해 무효화된 목록은 이전 정보이므로 쓰지 않고 새로 받는다.
+  if (queryClient.getQueryState(listKey)?.isInvalidated) return undefined
+  const pages = queryClient.getQueryData(listKey)?.pages
   if (!pages?.length || pages.at(-1)!.hasNext) return undefined
   return { items: pages.flatMap(page => page.items).map(toOption), complete: true }
 }
