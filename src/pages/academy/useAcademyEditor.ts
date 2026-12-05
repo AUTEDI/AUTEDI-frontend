@@ -15,6 +15,17 @@ export default function useAcademyEditor(initial: AcademySettings) {
   const controllerRef = useRef<AbortController | null>(null)
   const dirty = hasAcademyChanges(saved, draft)
 
+  // 캐시된 설정으로 먼저 열린 뒤 새 응답이 오면, 고치지 않은 상태일 때만 기준값과 초안을 새 값으로 맞춘다.
+  // 고치는 중이면 입력을 지우지 않고 그대로 둔다(저장 시 바뀐 항목만 보낸다).
+  const [received, setReceived] = useState(initial)
+  if (initial !== received) {
+    setReceived(initial)
+    if (!dirty && !saving) {
+      setSaved(initial)
+      setDraft(academyDraft(initial))
+    }
+  }
+
   useEffect(() => () => controllerRef.current?.abort(), [])
 
   function edit(change: (previous: AcademyDraft) => AcademyDraft) {

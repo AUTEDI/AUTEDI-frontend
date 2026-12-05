@@ -21,6 +21,17 @@ export default function useAccountSettings(user: AuthUser) {
   const controllerRef = useRef<AbortController | null>(null)
   const canEditAcademy = original.role === 'DIRECTOR'
 
+  // 캐시된 프로필로 먼저 열린 뒤 새 응답이 오면, 아무것도 입력하지 않은 상태일 때만 폼을 새 값으로 맞춘다.
+  const [received, setReceived] = useState(user)
+  if (user !== received) {
+    setReceived(user)
+    const pristine = Object.entries(accountDraft(original)).every(([field, value]) => draft[field as keyof AccountDraft] === value)
+    if (pristine && !saving) {
+      setOriginal(user)
+      setDraft(accountDraft(user))
+    }
+  }
+
   useEffect(() => () => { controllerRef.current?.abort() }, [])
 
   function change(field: keyof AccountDraft, value: string) {
@@ -50,6 +61,8 @@ export default function useAccountSettings(user: AuthUser) {
     const savedFields: string[] = []
     setSaving(true)
     setSaveError('')
+    // 진행 중인 프로필 조회가 저장 도중 로그인 정보를 바꾸거나 저장한 이름을 이전 값으로 되돌리지 않게 한다.
+    await queryClient.cancelQueries({ queryKey: queryKeys.accountProfile })
 
     function commitProfile() {
       useAuthStore.setState({ user: savedUser })

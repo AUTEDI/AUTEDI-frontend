@@ -62,9 +62,13 @@ export const accountProfileQuery = () => queryOptions({
     const owner = useAuthStore.getState().user
     if (!owner) throw new Error('로그인 정보를 확인할 수 없어요.')
     const profile = await getMyProfile(signal)
+    // 계정 저장이 시작되면 이 조회를 취소한다. 취소된 응답은 로그인 정보에 쓰지 않는다.
+    signal.throwIfAborted()
     const current = useAuthStore.getState().user
     if (!current || current.userId !== owner.userId || current.academyId !== owner.academyId
       || profile.userId !== owner.userId || profile.academyId !== owner.academyId) throw new Error('현재 계정의 정보를 확인할 수 없어요.')
+    // 조회하는 동안 로그인 정보가 바뀌었으면(예: 이름 저장) 이 응답이 더 오래된 것일 수 있으니 바뀐 정보를 쓴다.
+    if (current !== owner) return current
     const changed = (Object.keys(profile) as (keyof typeof profile)[]).some(key => profile[key] !== current[key])
     if (changed) useAuthStore.setState({ user: profile })
     return profile
@@ -77,7 +81,9 @@ export const invitationQuery = (token: string) => queryOptions({
   queryKey: queryKeys.invitation(token),
   queryFn: ({ signal }) => validateInvitation(token, signal),
   enabled: Boolean(token.trim()),
+  // 가입 화면에 있는 동안은 다시 확인하지 않고, 화면을 떠나면 버려서 다시 들어올 때 만료 여부를 새로 확인한다.
   staleTime: Infinity,
+  gcTime: 0,
   retry: false,
 })
 
