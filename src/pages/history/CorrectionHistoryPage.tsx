@@ -1,17 +1,14 @@
 import { useState } from 'react'
-import { getAllRecentWorksheets } from '../../apis/worksheets'
 import CorrectionList from '../../components/correction/CorrectionList'
-import useScopedRequest from '../../hooks/useScopedRequest'
+import { worksheetHistoryQuery } from '../../queries/queries'
+import useApiQuery from '../../queries/useApiQuery'
 import HistoryFilterBar from './components/HistoryFilterBar'
 import { DEFAULT_HISTORY_FILTERS, filterCorrectionHistory } from './historyFilters'
-
-// 임시 저장은 내가 올린 것만, 첨삭 완료는 같은 기관 전체가 온다.
-const loadHistory = (signal: AbortSignal) => getAllRecentWorksheets(signal)
 
 export default function CorrectionHistoryPage() {
   const [searchInput, setSearchInput] = useState('')
   const [filters, setFilters] = useState(DEFAULT_HISTORY_FILTERS)
-  const { data, error, isLoading, reload } = useScopedRequest('history', 'recent-worksheets', loadHistory)
+  const { data, error, isLoading, reload } = useApiQuery(worksheetHistoryQuery())
   const items = data ?? []
   const filteredItems = filterCorrectionHistory(items, filters)
 

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { createStudentMemo, deleteStudentMemo, getStudentMemos } from '../../../apis/studentReports'
+import { createStudentMemo, deleteStudentMemo } from '../../../apis/studentReports'
 import editIcon from '../../../assets/students/edit.svg'
 import addIcon from '../../../assets/students/add.svg'
 import ActionButton from '../../../components/common/ActionButton'
@@ -8,11 +8,13 @@ import Modal from '../../../components/common/Modal'
 import StudentFormModal from '../components/StudentFormModal'
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal'
 import { formatStudentGrade } from '../studentFilters'
-import { studentListCache } from '../studentListCache'
 import { useAuthStore } from '../../../stores/useAuthStore'
 import type { StudentMemo } from '../../../types/student'
 import { useStudentDetail } from './studentDetailContext'
-import useStudentRequest from './useStudentRequest'
+import { invalidateStudentLists } from '../../../queries/invalidate'
+import { queryClient } from '../../../queries/queryClient'
+import { queryKeys, studentMemosQuery } from '../../../queries/queries'
+import useApiQuery from '../../../queries/useApiQuery'
 import StudentMemoItem from './StudentMemoItem'
 
 function AddMemoModal({ studentId, onClose, onSaved }: { studentId: string; onClose: () => void; onSaved: () => void }) {
@@ -78,8 +80,9 @@ export default function StudentInfoPage() {
   const [editing, setEditing] = useState(false), [addingMemo, setAddingMemo] = useState(false)
   const [deletingMemo, setDeletingMemo] = useState<StudentMemo | null>(null)
   const [page, setPage] = useState(0), [notice, setNotice] = useState('')
-  const load = useCallback((signal: AbortSignal) => getStudentMemos(student.id, page, signal), [student.id, page])
-  const { data: memos, error, isLoading, isRefreshing, reload, updateData } = useStudentRequest(student.id, `memos:${page}`, load)
+  const { data: memos, error, isLoading, isRefreshing, updateData } = useApiQuery(studentMemosQuery(student.id, page))
+  // 메모가 바뀌면 다른 페이지도 밀리므로 이 학생의 메모 캐시 전체를 새로 받게 한다.
+  const reload = () => { void queryClient.invalidateQueries({ queryKey: [...queryKeys.student(student.id), 'memos'] }) }
   // 서버의 canDelete는 같은 학원 원장 또는 작성자인지 판정한 결과다. 이름으로 작성자를 추측하지 않는다.
   const canDeleteSelectedMemo = Boolean(user && deletingMemo && memos?.items.some(memo => memo.id === deletingMemo.id && memo.canDelete))
   const fields = [{ label: '학년', value: formatStudentGrade(student.grade) }, { label: '수강반', value: student.className || '반 미배정' }, { label: '학생 연락처', value: student.studentPhone || '미등록' }, { label: '보호자 연락처', value: student.guardianPhone || '미등록' }]
@@ -97,7 +100,7 @@ export default function StudentInfoPage() {
         {memos && memos.totalPages > 1 && <div className="mt-auto flex items-center justify-end gap-ds-12"><ActionButton variant="secondary" disabled={page === 0 || isRefreshing || Boolean(error)} onClick={() => setPage(value => value - 1)}>이전</ActionButton><span className="text-label2-medium text-text-neutral-subtle">{memos.page + 1}/{memos.totalPages}</span><ActionButton variant="secondary" disabled={!memos.hasNext || isRefreshing || Boolean(error)} onClick={() => setPage(value => value + 1)}>다음</ActionButton></div>}
       </section>
     </div>
-    {editing && <StudentFormModal studentToEdit={student} onClose={() => setEditing(false)} onUseExisting={candidate => navigate(`/students/${candidate.id}/info`)} onCreate={saved => { onStudentSaved(saved); studentListCache.invalidate(useAuthStore.getState().user); setEditing(false); setNotice('학생 정보를 저장했어요.') }} />}
+    {editing && <StudentFormModal studentToEdit={student} onClose={() => setEditing(false)} onUseExisting={candidate => navigate(`/students/${candidate.id}/info`)} onCreate={saved => { onStudentSaved(saved); invalidateStudentLists(); setEditing(false); setNotice('학생 정보를 저장했어요.') }} />}
     {addingMemo && <AddMemoModal studentId={student.id} onClose={() => setAddingMemo(false)} onSaved={() => { setAddingMemo(false); setPage(0); reload(); setNotice('지도 메모를 저장했어요.') }} />}
     {deletingMemo && canDeleteSelectedMemo && <DeleteConfirmationModal title="지도 메모를 삭제하시겠어요?" onClose={() => setDeletingMemo(null)}
       onDelete={async signal => {

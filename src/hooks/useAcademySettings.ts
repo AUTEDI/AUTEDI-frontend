@@ -1,6 +1,6 @@
-import { getAcademySettings } from '../apis/academy'
-import useScopedRequest from './useScopedRequest'
+import { academySettingsQuery } from '../queries/queries'
+import useApiQuery from '../queries/useApiQuery'
 
 export default function useAcademySettings() {
-  return useScopedRequest('academy', 'settings', getAcademySettings)
+  return useApiQuery(academySettingsQuery())
 }

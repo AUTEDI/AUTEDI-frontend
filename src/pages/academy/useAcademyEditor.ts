@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAuthStore } from '../../stores/useAuthStore'
 import type { AcademySettings } from '../../types/academy'
-import { studentListCache } from '../students/studentListCache'
+import { queryClient } from '../../queries/queryClient'
+import { queryKeys } from '../../queries/queries'
 import { academyDraft, hasAcademyChanges, type AcademyDraft } from './academyDraft'
 import saveAcademyDraft from './saveAcademyDraft'
 
@@ -13,6 +14,17 @@ export default function useAcademyEditor(initial: AcademySettings) {
   const [completed, setCompleted] = useState(false)
   const controllerRef = useRef<AbortController | null>(null)
   const dirty = hasAcademyChanges(saved, draft)
+
+  // 캐시된 설정으로 먼저 열린 뒤 새 응답이 오면, 고치지 않은 상태일 때만 기준값과 초안을 새 값으로 맞춘다.
+  // 고치는 중이면 입력을 지우지 않고 그대로 둔다(저장 시 바뀐 항목만 보낸다).
+  const [received, setReceived] = useState(initial)
+  if (initial !== received) {
+    setReceived(initial)
+    if (!dirty && !saving) {
+      setSaved(initial)
+      setDraft(academyDraft(initial))
+    }
+  }
 
   useEffect(() => () => controllerRef.current?.abort(), [])
 
@@ -43,7 +55,9 @@ export default function useAcademyEditor(initial: AcademySettings) {
           controller.signal.throwIfAborted()
         }
         partiallySaved = true
-        studentListCache.invalidate(owner)
+        // 학년·반 이름이 바뀌면 학생 목록·필터와 학생 등록 창의 선택지도 바뀐다.
+        queryClient.setQueryData(queryKeys.academySettings, persisted)
+        void queryClient.invalidateQueries({ queryKey: queryKeys.students })
         setSaved(persisted)
         setDraft(next)
       })

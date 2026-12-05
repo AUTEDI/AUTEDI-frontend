@@ -21,6 +21,7 @@ import correctionIcon from '../../assets/design-system/icon-correction.svg'
 import suggestionIcon from '../../assets/design-system/icon-suggestion.svg'
 import chevronIcon from '../../assets/design-system/icon-chevron-down.svg'
 import { ApiError } from '../../apis/client'
+import { invalidateWorksheetQueries } from '../../queries/invalidate'
 import ActionButton from '../../components/common/ActionButton'
 import CompleteModal from './components/CompleteModal'
 import CorrectionCard from './components/CorrectionCard'
@@ -481,6 +482,7 @@ export default function CorrectionReviewPage() {
     try {
       const etag = await saveDraft(worksheetId)
       setReview((prev) => prev && { ...prev, saveStatus: 'TEMP_SAVED', worksheetEtag: etag ?? prev.worksheetEtag })
+      invalidateWorksheetQueries()
       analytics.record('Correction Review Draft Saved')
       setDraftSaved(true)
     } catch (error) {
@@ -515,6 +517,7 @@ export default function CorrectionReviewPage() {
       }
       const etag = await completeWorksheet(worksheetId, latest.worksheetEtag)
       setReview((prev) => prev && { ...prev, saveStatus: 'COMPLETED', worksheetEtag: etag ?? prev.worksheetEtag })
+      invalidateWorksheetQueries()
       setSelectedId(null)
       setTool(null)
       setDraft(null)

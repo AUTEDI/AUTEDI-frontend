@@ -24,7 +24,6 @@ export default function StudentsPage() {
     setFilters({ ...initialFilters, query: name })
     setRegisterOpen(false)
     setFilterVersion(previous => previous + 1)
-    reload()
   }
 
   function registered(student: Student) {

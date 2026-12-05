@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { createGeneration } from '../../apis/generations'
+import { invalidateWorksheetQueries } from '../../queries/invalidate'
 import { createWorksheet, getWorksheetFile, saveWorksheetSettings, setWorksheetStudent, type CorrectionArea } from '../../apis/worksheets'
 import closeIcon from '../../assets/design-system/icon-close-brand.svg'
 import infoIcon from '../../assets/design-system/icon-info-brand.svg'
@@ -227,6 +228,8 @@ export default function CorrectionUploadPage() {
       if (controller.signal.aborted) return
       preparationStage = 'generation_request'
       const generation = await createGeneration(worksheetId, crypto.randomUUID(), controller.signal)
+      // 새 학습지가 홈·첨삭 이력·학생 첨삭 기록에 바로 보이도록 해당 캐시를 새로 받게 한다.
+      invalidateWorksheetQueries()
       if (!controller.signal.aborted) {
         analytics.record('Correction Settings Applied', { ...levels })
         setGenerating({ worksheetId, generation })
