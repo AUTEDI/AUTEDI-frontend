@@ -1,9 +1,9 @@
-import { useCallback, useState } from 'react'
-import { getStudentWorksheets } from '../../../apis/studentReports'
+import { useState } from 'react'
 import WorksheetHistory from '../../../components/correction/WorksheetHistory'
 import Select from '../../../components/common/Select'
 import { useStudentDetail } from './studentDetailContext'
-import useStudentRequest from './useStudentRequest'
+import { PAGE_SIZE, studentWorksheetsQuery } from '../../../queries/queries'
+import useApiQuery from '../../../queries/useApiQuery'
 
 function dateRange(months: string): { from?: string; to?: string } {
   if (!months) return {}
@@ -18,8 +18,7 @@ export default function StudentWorksheetsPage() {
   const { student } = useStudentDetail()
   const [input, setInput] = useState(''), [keyword, setKeyword] = useState('')
   const [period, setPeriod] = useState(''), [page, setPage] = useState(0)
-  const load = useCallback((signal: AbortSignal) => getStudentWorksheets(student.id, { ...(keyword ? { keyword } : {}), ...dateRange(period), page, size: 20 }, signal), [student.id, keyword, period, page])
-  const { data, error, isLoading, isRefreshing, reload } = useStudentRequest(student.id, JSON.stringify([keyword, period, page]), load)
+  const { data, error, isLoading, isRefreshing, reload } = useApiQuery(studentWorksheetsQuery(student.id, { ...(keyword ? { keyword } : {}), ...dateRange(period), page, size: PAGE_SIZE }))
   return <WorksheetHistory caption={`${student.name} 학생의 첨삭 결과물`} personLabel="담당 선생님"
     items={(data?.items ?? []).map(item => ({ ...item, personName: item.teacherName || '담당자 없음', to: item.canResume ? `/corrections/review/${item.id}` : item.canView ? `/students/${student.id}/worksheets/${item.id}` : undefined }))}
     input={input} onInputChange={value => { setInput(value); if (!value) { setKeyword(''); setPage(0) } }} onSearch={() => { setKeyword(input.trim()); setPage(0) }}

@@ -1,7 +1,6 @@
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, ZIndexLayer } from 'recharts'
-import { getStudentGrowthReport } from '../../../apis/studentReports'
 import chartBack from '../../../assets/students/chart-back.svg'
 import infoIcon from '../../../assets/students/info.svg'
 import nextIcon from '../../../assets/students/detail-next.svg'
@@ -9,7 +8,8 @@ import ActionButton from '../../../components/common/ActionButton'
 import Select from '../../../components/common/Select'
 import type { GrowthArea, GrowthPeriod, GrowthPoint } from '../../../types/student'
 import { useStudentDetail } from './studentDetailContext'
-import useStudentRequest from './useStudentRequest'
+import { studentGrowthQuery } from '../../../queries/queries'
+import useApiQuery from '../../../queries/useApiQuery'
 import { monthLabel, monthlyGrowthPoints, type GrowthChartPoint } from './growthChart'
 import StudentInsights from './StudentInsights'
 
@@ -48,8 +48,7 @@ export default function StudentGrowthPage() {
   // 빈 배열은 '전체'. API의 단일 영역 필터 대신 전체 응답을 받아 화면에서 복수 선택한다.
   const [selectedAreas, setSelectedAreas] = useState<GrowthArea[]>([])
   const [hovered, setHovered] = useState<number | null>(null)
-  const load = useCallback((signal: AbortSignal) => getStudentGrowthReport(student.id, period, undefined, signal), [student.id, period])
-  const { data: report, error, isLoading, isRefreshing, reload } = useStudentRequest(student.id, period, load)
+  const { data: report, error, isLoading, isRefreshing, reload } = useApiQuery(studentGrowthQuery(student.id, period))
   const ordered = [...(report?.points ?? [])].sort((a, b) => a.completedAt.localeCompare(b.completedAt))
   const monthly = expanded && period === '6M'
   const points = monthly ? monthlyGrowthPoints(ordered, series.map(item => item.area)) : (expanded ? ordered : ordered.slice(-5)).map(chartPoint)

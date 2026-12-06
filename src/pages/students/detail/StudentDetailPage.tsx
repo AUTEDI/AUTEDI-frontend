@@ -1,30 +1,30 @@
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router'
-import { deleteStudent, getStudent } from '../../../apis/students'
+import { deleteStudent } from '../../../apis/students'
 import backIcon from '../../../assets/students/back.svg'
 import plusIcon from '../../../assets/design-system/student-add.svg'
 import ActionButton from '../../../components/common/ActionButton'
 import { useAuthStore } from '../../../stores/useAuthStore'
-import type { Student } from '../../../types/student'
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal'
-import { studentListCache } from '../studentListCache'
-import useStudentRequest from './useStudentRequest'
+import { invalidateStudentLists } from '../../../queries/invalidate'
+import { queryKeys, studentProfileQuery } from '../../../queries/queries'
+import { queryClient } from '../../../queries/queryClient'
+import useApiQuery from '../../../queries/useApiQuery'
 import type { StudentDetailContext } from './studentDetailContext'
 
 export default function StudentDetailPage() {
   const { studentId = '' } = useParams()
   const validId = /^[1-9]\d*$/.test(studentId) && Number.isSafeInteger(Number(studentId))
-  const load = useCallback((signal: AbortSignal) => getStudent(studentId, signal), [studentId])
   // 잘못된 주소는 요청을 보내지 않고 아래 안내만 표시한다.
-  return validId ? <StudentDetailContent key={studentId} studentId={studentId} load={load} /> : <div className="p-ds-48"><p className="mb-ds-16 text-body1-medium">올바른 학생 주소가 아니에요.</p><Link to="/students" className="text-text-brand-strong">학생 목록으로 돌아가기</Link></div>
+  return validId ? <StudentDetailContent key={studentId} studentId={studentId} /> : <div className="p-ds-48"><p className="mb-ds-16 text-body1-medium">올바른 학생 주소가 아니에요.</p><Link to="/students" className="text-text-brand-strong">학생 목록으로 돌아가기</Link></div>
 }
 
-function StudentDetailContent({ studentId, load }: { studentId: string; load: (signal: AbortSignal) => Promise<Student> }) {
+function StudentDetailContent({ studentId }: { studentId: string }) {
   const navigate = useNavigate()
   const user = useAuthStore(state => state.user)
   const canDeleteStudent = user?.role === 'DIRECTOR'
   const [deleteOpen, setDeleteOpen] = useState(false)
-  const { data: student, error, isLoading, reload, updateData } = useStudentRequest(studentId, 'profile', load)
+  const { data: student, error, isLoading, reload, updateData } = useApiQuery(studentProfileQuery(studentId))
   const tabs = [{ to: `/students/${studentId}`, label: '성장 리포트', end: true }, { to: `/students/${studentId}/worksheets`, label: '첨삭 결과물' }, { to: `/students/${studentId}/info`, label: '학생 정보' }]
   return (
     <div className="flex min-h-full min-w-0 flex-col gap-ds-40 bg-background-neutral-default py-ds-40 pr-[calc(120px+var(--spacing-48))] pl-ds-48 max-xl:pr-ds-48 max-sm:px-ds-24">
@@ -34,6 +34,8 @@ function StudentDetailContent({ studentId, load }: { studentId: string; load: (s
       {isLoading ? <p role="status" className="py-ds-48 text-center text-body2-regular text-text-neutral-subtle">학생 정보를 불러오는 중이에요.</p> : !student ? (
         <div className="flex flex-col items-start gap-ds-16"><p role="alert" className="text-body1-medium text-text-accent-red">{error || '학생을 찾을 수 없어요.'}</p><ActionButton variant="secondary" onClick={reload}>다시 불러오기</ActionButton></div>
       ) : <>
+        {/* 이전에 받은 정보는 보여주되, 새로 받기에 실패했으면 알려 준다. */}
+        {error && <div className="flex flex-wrap items-center gap-ds-12"><p role="alert" className="text-body2-regular text-text-accent-red">{error}</p><ActionButton variant="secondary" onClick={reload}>다시 불러오기</ActionButton></div>}
         <header>
           <div className="flex items-center gap-ds-12 py-ds-20">
             <span aria-hidden="true" className="flex size-ds-36 shrink-0 items-center justify-center rounded-ds-full bg-ds-blue-100 text-body1-medium text-icon-brand-strong">{Array.from(student.name)[0]}</span>
@@ -56,8 +58,10 @@ function StudentDetailContent({ studentId, load }: { studentId: string; load: (s
             await deleteStudent(studentId, signal)
           }}
           onDeleted={() => {
-            studentListCache.invalidate(user)
+            invalidateStudentLists()
             navigate('/students', { replace: true })
+            // 퇴원한 학생의 상세 캐시(프로필·리포트 등)는 다시 쓰이지 않도록 버린다.
+            queryClient.removeQueries({ queryKey: queryKeys.student(studentId) })
           }}>
           <p>기존 첨삭·메모·인사이트는 보존돼요.</p>
         </DeleteConfirmationModal>}

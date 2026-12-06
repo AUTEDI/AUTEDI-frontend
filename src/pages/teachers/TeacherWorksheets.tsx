@@ -1,9 +1,9 @@
-import { useCallback, useState } from 'react'
-import { getTeacherWorksheets } from '../../apis/teachers'
+import { useState } from 'react'
 import worksheetIcon from '../../assets/teachers/worksheet.svg'
 import Select from '../../components/common/Select'
 import WorksheetHistory from '../../components/correction/WorksheetHistory'
-import useScopedRequest from '../../hooks/useScopedRequest'
+import { PAGE_SIZE, teacherWorksheetsQuery } from '../../queries/queries'
+import useApiQuery from '../../queries/useApiQuery'
 import { useTeacherDetail } from './teacherDetailContext'
 
 function monthOptions() {
@@ -19,8 +19,7 @@ export default function TeacherWorksheets() {
   const { teacher } = useTeacherDetail()
   const [input, setInput] = useState(''), [keyword, setKeyword] = useState('')
   const [month, setMonth] = useState(''), [page, setPage] = useState(0)
-  const load = useCallback((signal: AbortSignal) => getTeacherWorksheets(teacher.id, { ...(keyword ? { keyword } : {}), ...(month ? { month } : {}), page, size: 20 }, signal), [teacher.id, keyword, month, page])
-  const { data, error, isLoading, isRefreshing, reload } = useScopedRequest(`teacher:${teacher.id}`, JSON.stringify(['worksheets', keyword, month, page]), load)
+  const { data, error, isLoading, isRefreshing, reload } = useApiQuery(teacherWorksheetsQuery(teacher.id, { ...(keyword ? { keyword } : {}), ...(month ? { month } : {}), page, size: PAGE_SIZE }))
   return <div className="flex min-w-0 flex-col gap-ds-24">
     <div className="flex items-center gap-ds-10"><h2 className="text-h2 text-text-neutral-default">첨삭 이력</h2>{data && <p className="text-label2-medium text-text-neutral-muted">총 {data.total}건</p>}</div>
     <WorksheetHistory caption={`${teacher.name} 선생님의 첨삭 이력`} personLabel="학생" iconSrc={worksheetIcon} equalColumns

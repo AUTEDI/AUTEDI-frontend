@@ -1,104 +1,59 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { getStudents } from '../../apis/students'
-import { useAuthStore } from '../../stores/useAuthStore'
-import type { AuthUser } from '../../types/auth'
-import type { Student, StudentList, StudentSearchParams } from '../../types/student'
-import { formatStudentGrade, toStudentSearchParams, type StudentFilters } from './studentFilters'
-import { studentListCache } from './studentListCache'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import useAcademySettings from '../../hooks/useAcademySettings'
+import { invalidateStudentLists } from '../../queries/invalidate'
+import { studentListQuery } from '../../queries/queries'
+import { errorMessage } from '../../queries/useApiQuery'
+import type { StudentList } from '../../types/student'
+import { formatStudentGrade, toStudentSearchParams, type StudentFilters } from './studentFilters'
 
-type Resource = { owner: AuthUser | null; key: string; query: string; list?: StudentList; error?: string }
+const merge = (values: string[], next: string[]) => [...new Set([...values, ...next])]
 
 export default function useStudents(filters: StudentFilters) {
   const settings = useAcademySettings()
-  const user = useAuthStore(state => state.user)
-  const [revision, setRevision] = useState(0)
-  const queryKey = JSON.stringify(toStudentSearchParams(filters))
-  const requestKey = JSON.stringify([toStudentSearchParams(filters), revision])
-  const [resource, setResource] = useState<Resource>(() => ({ owner: user, key: '', query: queryKey, list: studentListCache.get(user, queryKey) }))
-  const [more, setMore] = useState({ key: '', busy: false, error: '' })
-  const [known, setKnown] = useState(() => ({ owner: user, grades: [] as string[], classes: [] as string[] }))
-  const nextRequest = useRef<AbortController | null>(null)
-  const sameOwner = resource.owner === user
-  const settled = sameOwner && resource.key === requestKey
-  const cached = studentListCache.get(user, queryKey)
-  // 조회 중에는 같은 검색의 캐시나 직전 결과를 유지한다.
-  const list = settled ? resource.list : cached ?? (sameOwner ? resource.list : undefined)
-  const error = settled ? resource.error : undefined
-  const isRefreshing = !settled && Boolean(list)
-  const canLoadMore = settled && resource.query === queryKey && !error
+  const query = useInfiniteQuery(studentListQuery(toStudentSearchParams(filters)))
+  const { data, isFetching, isPlaceholderData, isFetchingNextPage, isFetchNextPageError, hasNextPage } = query
 
-  const rememberOptions = useCallback((students: Student[]) => {
+  // 받은 페이지를 이어 붙이고, 페이지 사이에 학생이 추가·삭제돼 겹친 항목은 한 번만 보여준다.
+  const pages = data?.pages
+  const last = pages?.at(-1)
+  const list: StudentList | undefined = pages && last
+    ? { ...last, items: [...new Map(pages.flatMap(page => page.items).map(student => [student.id, student])).values()] }
+    : undefined
+
+  // 학년·반 필터 선택지는 지금까지 본 학생들의 값도 모아 둔다(설정에서 빠졌지만 학생에게 남은 값).
+  // 새 페이지 묶음을 받았을 때만 렌더링 중에 한 번 반영한다(React 권장 패턴, effect 없이).
+  const [known, setKnown] = useState<{ pages?: unknown; grades: string[]; classes: string[] }>({ grades: [], classes: [] })
+  if (pages && list && known.pages !== pages) {
     setKnown(previous => ({
-      owner: user,
-      grades: [...new Set([...(previous.owner === user ? previous.grades : []), ...students.map(student => student.grade)])],
-      classes: [...new Set([...(previous.owner === user ? previous.classes : []), ...students.map(student => student.className).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'ko')),
+      pages,
+      grades: merge(previous.grades, list.items.map(student => student.grade)),
+      classes: merge(previous.classes, list.items.map(student => student.className).filter(Boolean)),
     }))
-  }, [user])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const [params] = JSON.parse(requestKey) as [StudentSearchParams, number]
-    const query = JSON.stringify(params)
-    void getStudents(params, controller.signal).then(result => {
-      if (controller.signal.aborted) return
-      studentListCache.set(user, query, result)
-      setResource({ owner: user, key: requestKey, query, list: result })
-      setMore({ key: requestKey, busy: false, error: '' })
-      rememberOptions(result.items)
-    }).catch((cause: unknown) => {
-      if (!controller.signal.aborted) {
-        const previousCached = studentListCache.get(user, query)
-        setResource(previous => ({
-          owner: user, key: requestKey,
-          query: previousCached ? query : previous.owner === user ? previous.query : query,
-          list: previousCached ?? (previous.owner === user ? previous.list : undefined),
-          error: cause instanceof Error ? cause.message : '학생 목록을 불러오지 못했어요.',
-        }))
-        setMore({ key: requestKey, busy: false, error: '' })
-      }
-    })
-    return () => {
-      controller.abort()
-      nextRequest.current?.abort()
-      nextRequest.current = null
-    }
-  }, [requestKey, user, rememberOptions])
-
-  async function loadMore() {
-    if (!canLoadMore || !list?.hasNext || nextRequest.current) return
-    const controller = new AbortController()
-    nextRequest.current = controller
-    setMore({ key: requestKey, busy: true, error: '' })
-    try {
-      const result = await getStudents(toStudentSearchParams(filters, list.page + 1), controller.signal)
-      if (controller.signal.aborted) return
-      setResource(previous => {
-        if (previous.owner !== user || previous.key !== requestKey || !previous.list) return previous
-        const items = [...new Map([...previous.list.items, ...result.items].map(student => [student.id, student])).values()]
-        return { owner: user, key: requestKey, query: queryKey, list: { ...result, items } }
-      })
-      rememberOptions(result.items)
-      setMore({ key: requestKey, busy: false, error: '' })
-    } catch (cause) {
-      if (!controller.signal.aborted) setMore({ key: requestKey, busy: false, error: cause instanceof Error ? cause.message : '다음 학생 목록을 불러오지 못했어요.' })
-    } finally {
-      if (nextRequest.current === controller) nextRequest.current = null
-    }
   }
 
-  const grades = [...new Set([...(known.owner === user ? known.grades : []), ...(list?.items.map(student => student.grade) ?? [])])]
-  const classes = [...new Set([...(known.owner === user ? known.classes : []), ...(list?.items.map(student => student.className).filter(Boolean) ?? [])])]
+  const fetchFailed = query.isError && !isFetching
+  const firstPageFailed = fetchFailed && !isFetchNextPageError
   const configuredGrades = settings.data?.grades.filter(grade => grade.enabled).map(grade => grade.name) ?? []
-  const gradeOptions = [...new Set([...configuredGrades, ...grades])].map(grade => ({ value: grade, label: formatStudentGrade(grade) }))
-  const classOptions = [...new Set([...(settings.data?.classes.map(item => item.name) ?? []), ...classes])].sort((a, b) => a.localeCompare(b, 'ko')).map(className => ({ value: className, label: className }))
+  const gradeOptions = merge(configuredGrades, known.grades).map(grade => ({ value: grade, label: formatStudentGrade(grade) }))
+  const classOptions = merge(settings.data?.classes.map(item => item.name) ?? [], known.classes).sort((a, b) => a.localeCompare(b, 'ko')).map(className => ({ value: className, label: className }))
 
   return {
-    list, error, isLoading: !settled && !list, isRefreshing, canLoadMore, gradeOptions, classOptions,
+    list,
+    error: firstPageFailed ? errorMessage(query.error, '학생 목록을 불러오지 못했어요.') : undefined,
+    isLoading: !list && !firstPageFailed,
+    // 조건을 바꿔 이전 결과를 보여주는 중이거나, 실패 뒤 다시 불러오는 중
+    isRefreshing: Boolean(list) && (isPlaceholderData || (isFetching && !isFetchingNextPage && query.isError)),
+    canLoadMore: Boolean(list) && !isPlaceholderData && !firstPageFailed,
+    gradeOptions, classOptions,
     optionsError: settings.error, reloadOptions: settings.reload,
-    isLoadingMore: more.key === requestKey && more.busy,
-    moreError: more.key === requestKey ? more.error : '',
-    loadMore, reload: () => setRevision(previous => previous + 1),
-    invalidate: () => studentListCache.invalidate(user),
+    isLoadingMore: isFetchingNextPage,
+    moreError: fetchFailed && isFetchNextPageError ? errorMessage(query.error, '다음 학생 목록을 불러오지 못했어요.') : '',
+    loadMore: async () => {
+      if (!hasNextPage || isFetching || isPlaceholderData) return
+      await query.fetchNextPage()
+    },
+    reload: () => { void query.refetch() },
+    invalidate: invalidateStudentLists,
   }
 }
