@@ -8,7 +8,7 @@ import useAcademySettings from '../../../hooks/useAcademySettings'
 import type { AcademySettings } from '../../../types/academy'
 import type { DuplicateStudentCandidate, Student, StudentDraft } from '../../../types/student'
 import { formatStudentGrade } from '../studentFilters'
-import { toStudentCreateRequest, toStudentDraft, toStudentUpdateRequest, validateStudentDraft, type StudentFormErrors } from '../studentRegistration'
+import { formatStudentPhone, toStudentCreateRequest, toStudentDraft, toStudentUpdateRequest, validateStudentDraft, type StudentFormErrors } from '../studentRegistration'
 
 type StudentFormModalProps = {
   onClose: () => void
@@ -60,7 +60,7 @@ function StudentFormContent({ onClose, onCreate, onUseExisting, settings, studen
 
   async function submit(confirmDuplicate = false) {
     if (busy.current) return
-    const invalid = validateStudentDraft(draft)
+    const invalid = validateStudentDraft(draft, studentToEdit ? original : undefined)
     setErrors(invalid)
     const firstInvalid = (['name', 'gradeId', 'classId', 'studentPhone', 'guardianPhone'] as const).find(field => invalid[field])
     if (firstInvalid) {
@@ -107,11 +107,11 @@ function StudentFormContent({ onClose, onCreate, onUseExisting, settings, studen
           <div className="grid grid-cols-2 gap-ds-16">
             <div className="flex min-w-0 flex-col gap-ds-8">
               <FieldLabel>학생 연락처</FieldLabel>
-              <TextField ref={studentPhoneRef} label="학생 연락처" aria-required="true" type="tel" fullWidth disabled={isSubmitting} state="default" clearable={false} maxLength={20} placeholder="010-0000-0000" value={draft.studentPhone} onValueChange={value => update('studentPhone', value)} error={errors.studentPhone} className={`[&>div]:rounded-ds-small ${studentToEdit ? '[&>div]:h-[46px] [&_input]:text-label1-semibold' : ''}`} />
+              <TextField ref={studentPhoneRef} label="학생 연락처" type="tel" fullWidth disabled={isSubmitting} state="default" clearable={false} maxLength={20} placeholder="010-0000-0000" value={draft.studentPhone} onValueChange={value => update('studentPhone', formatStudentPhone(value))} error={errors.studentPhone} className={`[&>div]:rounded-ds-small ${studentToEdit ? '[&>div]:h-[46px] [&_input]:text-label1-semibold' : ''}`} />
             </div>
             <div className="flex min-w-0 flex-col gap-ds-8">
               <FieldLabel>학부모 연락처</FieldLabel>
-              <TextField ref={guardianPhoneRef} label="학부모 연락처" aria-required="true" type="tel" fullWidth disabled={isSubmitting} state="default" clearable={false} maxLength={20} placeholder="010-0000-0000" value={draft.guardianPhone} onValueChange={value => update('guardianPhone', value)} error={errors.guardianPhone} className={`[&>div]:rounded-ds-small ${studentToEdit ? '[&>div]:h-[46px] [&_input]:text-label1-semibold' : ''}`} />
+              <TextField ref={guardianPhoneRef} label="학부모 연락처" type="tel" fullWidth disabled={isSubmitting} state="default" clearable={false} maxLength={20} placeholder="010-0000-0000" value={draft.guardianPhone} onValueChange={value => update('guardianPhone', formatStudentPhone(value))} error={errors.guardianPhone} className={`[&>div]:rounded-ds-small ${studentToEdit ? '[&>div]:h-[46px] [&_input]:text-label1-semibold' : ''}`} />
             </div>
           </div>
           {serverError && <p role="alert" className="text-label2-medium text-text-accent-red">{serverError}</p>}

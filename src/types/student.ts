@@ -15,8 +15,8 @@ export type StudentCreateRequest = {
   name: string
   gradeId: number
   classId?: number
-  studentPhone: string
-  guardianPhone: string
+  studentPhone?: string
+  guardianPhone?: string
   confirmDuplicate: boolean
 }
 
