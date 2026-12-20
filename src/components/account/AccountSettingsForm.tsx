@@ -35,18 +35,21 @@ export default function AccountSettingsForm({ user }: { user: AuthUser }) {
         <AccountTextField ref={academyRef} id="account-academy" label="학원명" showLabel requiredMark required maxLength={100} fullWidth value={form.draft.academyName} onValueChange={value => form.change('academyName', value)} error={form.errors.academyName} disabled={form.saving} readOnly={!form.canEditAcademy} title={!form.canEditAcademy ? '학원명은 원장만 변경할 수 있어요.' : undefined} className={!form.canEditAcademy ? '[&>div]:bg-background-neutral-weak [&_input]:text-text-neutral-subtle' : ''} />
         <AccountTextField id="account-email" name="username" label="이메일" showLabel requiredMark type="email" fullWidth value={user.email} readOnly autoComplete="username" title="이메일은 변경할 수 없어요." className="[&>div]:bg-background-neutral-weak [&_input]:text-text-neutral-subtle" />
         <section aria-labelledby="account-password-label" className="flex flex-col gap-ds-8">
-          <h2 id="account-password-label" className="text-body1-medium text-text-neutral-muted">비밀번호 설정</h2>
-          {!passwordFormOpen ? <ActionButton size="md" variant="secondary" className="self-start" disabled={form.saving} onClick={() => setPasswordFormOpen(true)}>비밀번호 변경</ActionButton> : <div className="flex flex-col gap-ds-24">
+          <h2 id="account-password-label" className="settings-field-typography text-body1-medium text-text-neutral-muted">비밀번호 설정</h2>
+          {!passwordFormOpen ? <ActionButton size="md" variant="secondary" className="self-start font-medium!" disabled={form.saving} onClick={() => setPasswordFormOpen(true)}>비밀번호 변경</ActionButton> : <div className="flex flex-col gap-ds-24">
             {passwordFields.map((field, index) => <div key={field.key} className={`grid grid-cols-[minmax(0,1fr)_120px] items-start gap-ds-12 max-sm:grid-cols-1 ${index === 2 ? '-mt-ds-16' : ''}`}>
               <AccountTextField ref={field.key === 'currentPassword' ? currentPasswordRef : field.key === 'newPassword' ? newPasswordRef : confirmPasswordRef} id={`account-${field.key}`} name={field.key} label={field.label} type="password" height={index === 2 ? 46 : 42} autoComplete={field.autoComplete} autoFocus={index === 0} maxLength={index === 0 ? undefined : 20} placeholder={field.placeholder} value={form.draft[field.key]} onValueChange={value => form.change(field.key, value)} error={form.errors[field.key]} showPasswordToggle fullWidth required={form.changingPassword} disabled={form.saving} />
-              <label htmlFor={`account-${field.key}`} className="pt-ds-10 text-right text-body2-medium text-text-neutral-muted max-sm:sr-only">{field.label}</label>
+              <label htmlFor={`account-${field.key}`} className="settings-field-typography pt-ds-10 text-right text-body2-medium text-text-neutral-muted max-sm:sr-only">{field.label}</label>
             </div>)}
           </div>}
         </section>
       </div>
       <div className="mt-auto flex flex-col items-end gap-ds-12 pt-ds-40">
         {form.saveError && <p role="alert" className="w-full text-body2-regular text-text-accent-red">{form.saveError}</p>}
-        <div className="flex gap-ds-12"><ActionButton size="md" variant="secondary" disabled={form.saving} onClick={goHome}>취소</ActionButton><ActionButton size="md" type="submit" disabled={form.saving}>{form.saving ? '저장 중…' : '변경 내용 저장'}</ActionButton></div>
+        <div className="flex gap-ds-12">
+          <ActionButton size="md" variant="secondary" className="font-medium!" disabled={form.saving} onClick={goHome}>취소</ActionButton>
+          <ActionButton size="md" type="submit" className="font-medium!" disabled={form.saving}>{form.saving ? '저장 중…' : '변경 내용 저장'}</ActionButton>
+        </div>
       </div>
     </form>
     {form.completed && <AccountSavedModal onClose={goHome} />}

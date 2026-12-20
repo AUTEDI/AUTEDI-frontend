@@ -180,3 +180,15 @@
   --text-caption--font-weight: var(--font-weight-regular);
   --text-caption--letter-spacing: var(--letter-spacing-normal);
 }
+
+/* 설정 화면의 필드 글자는 Figma의 고정 크기와 행간을 사용한다. */
+@utility settings-field-typography {
+  --font-size-12: 12px;
+  --font-size-14: 14px;
+  --font-size-16: 16px;
+  --line-height-18: 18px;
+  --line-height-20: 20px;
+  --line-height-22: 22px;
+  --line-height-24: 24px;
+  --line-height-26: 26px;
+}

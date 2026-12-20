@@ -29,7 +29,7 @@ export default function AccountMenu({ id, user, ref, onClose, onAccountSettings,
   const initial = Array.from(user.name.trim())[0]?.toLocaleUpperCase() ?? ''
   const items = [
     { label: '계정 설정', icon: settingsIcon, action: onAccountSettings },
-    { label: '학원 설정', icon: schoolIcon, action: onAcademySettings },
+    ...(user.role === 'DIRECTOR' ? [{ label: '학원 설정', icon: schoolIcon, action: onAcademySettings }] : []),
     { label: '도움말', icon: helpIcon, action: onHelp },
   ]
 
