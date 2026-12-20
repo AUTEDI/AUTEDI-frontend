@@ -1,6 +1,6 @@
 import axios from 'axios'
-import type { AuthSession, LoginCredentials, LoginResponse, LogoutResponse } from '../types/auth'
-import { apiClient, serverMessage } from './client'
+import type { AuthSession, LoginCredentials, LoginResponse, LogoutResponse, SignupCredentials, SignupResult } from '../types/auth'
+import { ApiError, apiClient, request, serverMessage } from './client'
 
 export function isAuthSession(value: unknown): value is AuthSession {
   if (typeof value !== 'object' || value === null) return false
@@ -68,4 +68,14 @@ export async function logout(refreshToken: string, accessToken: string | null): 
   if (response.status !== 204 && response.data?.isSuccess !== true) {
     throw new Error(serverMessage(response.data) ?? '로그아웃하지 못했어요. 다시 시도해주세요.')
   }
+}
+
+export async function signup(credentials: SignupCredentials, signal?: AbortSignal): Promise<SignupResult> {
+  const data = await request({ method: 'post', url: '/api/v1/auth/signup', data: { token: credentials.token, email: credentials.email, name: credentials.name.trim(), password: credentials.password }, signal }, '회원가입을 완료하지 못했어요. 다시 시도해주세요.') as Record<string, unknown> | null
+  if (!data || !Number.isSafeInteger(data.userId) || (data.userId as number) <= 0
+    || typeof data.email !== 'string' || data.email.toLowerCase() !== credentials.email.toLowerCase()
+    || typeof data.name !== 'string' || !data.name.trim() || data.role !== 'TEACHER') {
+    throw new ApiError('가입 결과를 확인할 수 없어요. 로그인 화면에서 가입 여부를 확인해주세요.')
+  }
+  return { userId: data.userId as number, email: data.email, name: data.name, role: data.role }
 }

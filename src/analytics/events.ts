@@ -13,6 +13,7 @@ export type AnalyticsEvent =
   | 'Correction Generation Cancelled'
   | 'Correction Review Load Failed'
   | 'Correction Review Left'
+  | 'Correction Review Draft Saved'
   | 'Correction PDF Download Requested'
   | 'Manual Correction Interaction'
 

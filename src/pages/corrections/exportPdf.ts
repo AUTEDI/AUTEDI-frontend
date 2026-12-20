@@ -22,6 +22,39 @@ async function waitForPhotos(root: HTMLElement, count: number) {
   }
 }
 
+type ToCanvas = (typeof import('html-to-image'))['toCanvas']
+
+// 화면보다 2배 촘촘하게 떠서 인쇄해도 글씨가 흐려지지 않게 한다.
+const PIXEL_RATIO = 2
+
+/**
+ * 한 페이지(사진 + 첨삭 표시)를 캔버스로 뜬다.
+ * html-to-image는 사진을 SVG 안에 넣어 그리는데, Safari 등에서는 그 안의 큰 사진이 그려지지 않고 빠져
+ * 첨삭 표시만 남는다. 그래서 사진은 캔버스에 직접 그리고, 첨삭 표시만 html-to-image로 떠서 위에 겹친다.
+ */
+async function capturePage(toCanvas: ToCanvas, photo: HTMLElement) {
+  const image = photo.querySelector('img')
+  const overlay = await toCanvas(photo, { pixelRatio: PIXEL_RATIO, filter: (node) => node !== image })
+  const canvas = document.createElement('canvas')
+  canvas.width = overlay.width
+  canvas.height = overlay.height
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('PDF를 만들 수 없어요. 다시 시도해 주세요.')
+  context.fillStyle = '#ffffff'
+  context.fillRect(0, 0, canvas.width, canvas.height)
+
+  if (image) {
+    await image.decode().catch(() => {})
+    const area = photo.getBoundingClientRect()
+    const box = image.getBoundingClientRect()
+    const scaleX = canvas.width / (area.width || 1)
+    const scaleY = canvas.height / (area.height || 1)
+    context.drawImage(image, (box.left - area.left) * scaleX, (box.top - area.top) * scaleY, box.width * scaleX, box.height * scaleY)
+  }
+  context.drawImage(overlay, 0, 0)
+  return canvas
+}
+
 /** root 안에 페이지별로 그려 둔 학습지(첨삭 표시 포함)를 이미지로 떠서 A4 PDF 파일로 만든다. */
 export async function buildPdf(root: HTMLElement, pageCount: number): Promise<Blob> {
   const [{ toCanvas }, { jsPDF }] = await loadLibraries()
@@ -32,8 +65,7 @@ export async function buildPdf(root: HTMLElement, pageCount: number): Promise<Bl
   const margin = 10
 
   for (const [index, photo] of photos.entries()) {
-    // 화면보다 2배 촘촘하게 떠서 인쇄해도 글씨가 흐려지지 않게 한다.
-    const canvas = await toCanvas(photo, { pixelRatio: 2, backgroundColor: '#ffffff' })
+    const canvas = await capturePage(toCanvas, photo)
     // 비율을 지키며 여백 안에 가장 크게 넣는다.
     const scale = Math.min((pageWidth - margin * 2) / canvas.width, (pageHeight - margin * 2) / canvas.height)
     const width = canvas.width * scale

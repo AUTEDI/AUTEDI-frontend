@@ -1,5 +1,5 @@
 import { useRef, useState, type SubmitEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { login } from '../../../apis/auth'
 import ActionButton from '../../../components/common/ActionButton'
 import TextField from '../../../components/common/TextField'
@@ -11,15 +11,16 @@ import { useAuthStore } from '../../../stores/useAuthStore'
 
 type FieldErrors = { email?: string; password?: string }
 
-const fieldClasses = '[&_input]:font-medium [&>div]:rounded-ds-small [&>div:focus-within]:outline-2 [&>div:focus-within]:outline-offset-2 [&>div:focus-within]:outline-border-focused'
+const fieldClasses = '[&_input]:font-medium [&>div]:rounded-ds-small [&>div:focus-within]:outline-2 [&>div:focus-within]:outline-offset-2 [&>div:focus-within]:outline-border-brand-focus'
 
 export default function LoginForm() {
   const navigate = useNavigate()
+  const location = useLocation()
   const emailRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
   const submittingRef = useRef(false)
   const setSession = useAuthStore(state => state.setSession)
-  const [email, setEmail] = useState(readRememberedEmail)
+  const [email, setEmail] = useState(() => location.state?.signupCompleted === true && typeof location.state?.signupEmail === 'string' ? location.state.signupEmail : readRememberedEmail())
   const [password, setPassword] = useState('')
   const [rememberEmail, setRememberEmail] = useState(true)
   const [errors, setErrors] = useState<FieldErrors>({})
@@ -62,6 +63,9 @@ export default function LoginForm() {
       <header className="flex flex-col gap-ds-8">
         <h1 id="login-heading" className="text-h1 text-text-neutral-default">로그인</h1>
         <p className="text-body1-regular text-text-neutral-muted">AUTEDI에 오신 것을 환영합니다</p>
+        {location.state?.signupCompleted === true && <p role="status" className="text-body2-regular text-text-brand-strong">회원가입이 완료되었어요. 가입한 이메일로 로그인해주세요.</p>}
+        {location.state?.passwordChanged === true && <p role="status" className="text-body2-regular text-text-brand-strong">비밀번호가 변경되었어요. 새 비밀번호로 다시 로그인해주세요.</p>}
+        {location.state?.passwordChanged === true && typeof location.state?.accountSaveError === 'string' && <p role="alert" className="text-body2-regular text-text-accent-red">{location.state.accountSaveError}</p>}
       </header>
 
       <form noValidate aria-labelledby="login-heading" aria-busy={isSubmitting} onSubmit={handleSubmit} className="flex flex-col gap-ds-48">
@@ -136,7 +140,7 @@ export default function LoginForm() {
                 }}
                 className="peer sr-only"
               />
-              <img src={rememberEmail ? checkedIcon : uncheckedIcon} alt="" className="rounded-[2px] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-border-focused" />
+              <img src={rememberEmail ? checkedIcon : uncheckedIcon} alt="" className="rounded-[2px] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-border-brand-focus" />
             </span>
             아이디 저장
           </label>
@@ -152,7 +156,7 @@ export default function LoginForm() {
 
       <p className="text-center text-caption text-text-neutral-subtle">
         로그인에 문제가 있으신가요?{' '}
-        <a href={`mailto:${LOGIN_SUPPORT.email}`} className="underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focused">운영팀에 문의해주세요.</a>
+        <a href={`mailto:${LOGIN_SUPPORT.email}`} className="underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand-focus">운영팀에 문의해주세요.</a>
       </p>
     </div>
   )

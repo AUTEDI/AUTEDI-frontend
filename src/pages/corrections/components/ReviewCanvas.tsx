@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import type { Correction, HighlightType, Region, ReviewPage, TeacherComment } from '../../../apis/review'
+import ActionButton from '../../../components/common/ActionButton'
 import { toneOf, type CommentKind, type CommentTool } from './commentTools'
 import { areaOf } from './correctionAreas'
 import EditorToolbar from './EditorToolbar'
 import ZoomControl from './ZoomControl'
+import useCanvasZoom from './useCanvasZoom'
 
 type Shape = 'underline' | 'strike' | 'caret-before' | 'caret-after' | 'caret' | 'arrow' | 'highlight' | 'box'
 
@@ -97,8 +99,9 @@ function Mark({
     case 'arrow':
       return (
         <>
-          <span className={`absolute inset-x-0 top-1/2 -translate-y-1/2 ${line}`} />
-          <span className="absolute top-1/2 right-0 size-[8px] -translate-y-1/2 rotate-45 border-t-2 border-r-2 border-current" />
+          {/* 수기 첨삭은 한 줄로 긋고 그 줄을 영역 아래 끝으로 보므로 화살표도 아래 끝에 그린다. */}
+          <span className={`absolute inset-x-0 bottom-0 ${line}`} />
+          <span className="absolute right-0 bottom-0 size-[8px] translate-y-[calc(50%-1px)] rotate-45 border-t-2 border-r-2 border-current" />
         </>
       )
     case 'highlight':
@@ -164,6 +167,8 @@ const MIN_NOTE_FONT = 10
 // 메모 상자 높이 = 글자 크기 × 0.7. 흰 배경이 글자에 딱 붙고 메모가 박스 위 끝에 바짝 붙는다(아래 획은 상자 밖으로 조금 나간다).
 const NOTE_LINE_HEIGHT = 0.7
 const DEFAULT_NOTE_FONT = 12
+
+const average = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
 
 let measureCanvas: HTMLCanvasElement | null = null
 /** 메모 폭(px). 그리기 전에 겹침을 따지려고 글자 폭을 미리 잰다. */
@@ -238,20 +243,26 @@ const DRAG_THRESHOLD = 3
 /** 사진 위에서 진행 중인 끌기: 영역 고르기, 사진 옮기기(확대 시), 첨삭 표시 옮기기 */
 type Gesture =
   | { type: 'draw'; x0: number; y0: number; x1: number; y1: number }
-  | { type: 'pan'; clientX: number; clientY: number; panX: number; panY: number }
+  | { type: 'pan'; clientX: number; clientY: number }
   | { type: 'move'; key: string; clientX: number; clientY: number; x0: number; y0: number; dx: number; dy: number; moved: boolean }
   | { type: 'note'; key: string; clientX: number; clientY: number; x0: number; y0: number; x: number; y: number; moved: boolean }
+  | { type: 'draft'; x0: number; y0: number; dx: number; dy: number }
 
 /** 메모의 왼쪽 위 자리(사진 기준 0~1). 옆 여백에 있으면 0보다 작거나 1보다 크다. */
 export type NotePosition = { x: number; y: number }
 
 export type ReviewCanvasProps = {
+  /** 저장본·최종 저장한 학습지: 표시 선택·페이지 전환·확대만 허용한다(도구 숨김, 표시 옮기기 불가). */
+  readOnly?: boolean
   title: string
   /** 학생 이름. 없으면 학생 칸을 그리지 않는다. */
   student: string
   pages: readonly ReviewPage[]
   /** 페이지 ID별 이미지 주소. 아직 받는 중이면 없다. */
   imageUrls: Readonly<Record<number, string>>
+  /** 페이지 ID별 사진 불러오기 실패 문구 */
+  imageErrors: Readonly<Record<number, string>>
+  onRetryImage: (pageId: number) => void
   pageId: number
   onPageChange: (pageId: number) => void
   corrections: readonly Correction[]
@@ -270,6 +281,12 @@ export type ReviewCanvasProps = {
   /** 사진에서 골라 둔, 아직 저장하지 않은 수기 첨삭 영역 */
   draft: { region: Region; tool: CommentTool } | null
   onDraw: (region: Region) => void
+  /** 사진 밖 빈 영역(회색 바탕)을 눌렀을 때. 도구를 끄고 작성 중인 수기 첨삭을 취소하는 데 쓴다. */
+  onBackgroundClick?: () => void
+  /** 그어 두고 아직 저장하지 않은 수기 첨삭에 입력 중인 수정 제안. 저장된 메모와 같은 크기·간격으로 미리 보여준다. */
+  draftText?: string
+  /** 그어 두고 아직 저장하지 않은 수기 첨삭 표시를 끌어 옮겼을 때 */
+  onDraftMove?: (region: Region) => void
   /** 선생님이 옮긴 메모 자리. 키는 'ai-{첨삭 ID}' 또는 'comment-{코멘트 ID}'다. 없으면 기본 자리에 둔다. */
   notePositions: Readonly<Record<string, NotePosition>>
   onNoteMove: (key: string, position: NotePosition) => void
@@ -281,6 +298,8 @@ export default function ReviewCanvas({
   student,
   pages,
   imageUrls,
+  imageErrors,
+  onRetryImage,
   pageId,
   onPageChange,
   corrections,
@@ -296,20 +315,16 @@ export default function ReviewCanvas({
   kind,
   draft,
   onDraw,
+  onBackgroundClick,
+  onDraftMove,
+  draftText = '',
   notePositions,
   onNoteMove,
+  readOnly = false,
 }: ReviewCanvasProps) {
-  const [zoom, setZoom] = useState(1)
   const photoRef = useRef<HTMLDivElement>(null)
   // 메모 위치와 이동 범위를 px로 계산하려고 사진 크기를 잰다. 확대(transform)와 상관없는 원래 크기다.
-  const [size, setSize] = useState({ width: 0, height: 0 })
-  useEffect(() => {
-    const photo = photoRef.current
-    if (!photo) return
-    const observer = new ResizeObserver(() => setSize({ width: photo.offsetWidth, height: photo.offsetHeight }))
-    observer.observe(photo)
-    return () => observer.disconnect()
-  }, [])
+  const [size, setSize] = useState({ width: 0, height: 0, viewportWidth: 0, viewportHeight: 0 })
   const [gesture, setGesture] = useState<Gesture | null>(null)
   // 처음 받은 AI 첨삭. 메모 자동 배치는 이것으로만 계산해, 선생님이 표시·메모를 옮기거나 지워도 다른 메모가 움직이지 않는다.
   const [serverCorrections] = useState(corrections)
@@ -317,15 +332,42 @@ export default function ReviewCanvas({
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null)
   // 확대했을 때 사진을 옮긴 거리(px). 다른 페이지거나 100% 이하면 쓰지 않는다.
   const [pan, setPan] = useState({ pageId, x: 0, y: 0 })
-  const drawing = tool !== null
+  const drawing = !readOnly && tool !== null
   const index = Math.max(0, pages.findIndex((page) => page.id === pageId))
   const page = pages[index]
   const ratio = page.width / page.height
   const photoReady = Boolean(imageUrls[page.id]) && loadedSrc === imageUrls[page.id]
+  const panLimits = (scale: number) => ({
+    x: Math.max(0, (size.width * scale - size.viewportWidth) / 2),
+    y: Math.max(0, (size.height * scale - size.viewportHeight) / 2),
+  })
+  function movePan(deltaX: number, deltaY: number, scale: number) {
+    const { x: maxX, y: maxY } = panLimits(scale)
+    if (maxX === 0 && maxY === 0) return false
+    setPan(previous => {
+      const x = previous.pageId === page.id ? clamp(previous.x, -maxX, maxX) : 0
+      const y = previous.pageId === page.id ? clamp(previous.y, -maxY, maxY) : 0
+      return { pageId: page.id, x: clamp(x + deltaX, -maxX, maxX), y: clamp(y + deltaY, -maxY, maxY) }
+    })
+    return true
+  }
+  const { viewportRef, zoom, setZoom } = useCanvasZoom((deltaX, deltaY, scale) => movePan(-deltaX, -deltaY, scale))
 
-  // 확대한 만큼만 옮길 수 있게 막아 사진이 틀 밖으로 사라지지 않게 한다.
-  const maxPanX = (size.width * (zoom - 1)) / 2
-  const maxPanY = (size.height * (zoom - 1)) / 2
+  useEffect(() => {
+    const photo = photoRef.current
+    const viewport = viewportRef.current
+    if (!photo || !viewport) return
+    const observer = new ResizeObserver(() => setSize({
+      width: photo.offsetWidth, height: photo.offsetHeight,
+      viewportWidth: viewport.clientWidth, viewportHeight: viewport.clientHeight,
+    }))
+    observer.observe(photo)
+    observer.observe(viewport)
+    return () => observer.disconnect()
+  }, [viewportRef])
+
+  // 화면에 이미 전부 들어오는 방향은 고정하고, 잘린 부분만큼만 이동한다.
+  const { x: maxPanX, y: maxPanY } = panLimits(zoom)
   const panX = pan.pageId === page.id && zoom > 1 ? clamp(pan.x, -maxPanX, maxPanX) : 0
   const panY = pan.pageId === page.id && zoom > 1 ? clamp(pan.y, -maxPanY, maxPanY) : 0
 
@@ -358,11 +400,32 @@ export default function ReviewCanvas({
   const startMove = (event: PointerEvent, key: string) => {
     if (event.button !== 0) return
     event.stopPropagation()
+    if (readOnly) {
+      const id = Number(key.slice(key.indexOf('-') + 1))
+      if (key.startsWith('ai-')) onSelect(id)
+      else onSelectComment(id)
+      return
+    }
     // 이어지는 움직임은 사진 틀이 모두 받아 처리한다.
     photoRef.current!.setPointerCapture(event.pointerId)
     const { x, y } = pointOf(event)
     setGesture({ type: 'move', key, clientX: event.clientX, clientY: event.clientY, x0: x, y0: y, dx: 0, dy: 0, moved: false })
   }
+
+  // 수기 첨삭은 박스 대신 한 줄(선)로 긋고, 그 선을 박스 아래 끝으로 본다. 메모 글자 크기와 선에서 띄우는 거리는
+  // 이 학습지의 AI 첨삭 박스마다 AI 메모 공식(글자 = 박스 높이 × 0.7, 최소 10px / 메모 아래 끝 = 박스 아래 끝에서 박스 높이 × 0.7 위)으로 낸 값의 평균이다.
+  // 사진 크기를 따라 매번 다시 계산하므로 확대하면 AI 메모와 같이 커진다. AI 첨삭이 없으면 기본 12px 글자에 맞춘 박스로 계산한다.
+  const boxHeights = corrections.flatMap((correction) => (correction.locationUncertain ? [] : correction.regions.map((region) => region.height)))
+  const photoHeight = size.height || 1
+  const commentNoteFont = boxHeights.length
+    ? average(boxHeights.map((height) => Math.max(MIN_NOTE_FONT, height * photoHeight * NOTE_FONT_RATIO)))
+    : DEFAULT_NOTE_FONT
+  // 선에서 메모 아래 끝까지(px)
+  const commentNoteOffset = boxHeights.length
+    ? average(boxHeights.map((height) => height * photoHeight * (1 - NOTE_DROP_RATIO)))
+    : (DEFAULT_NOTE_FONT / NOTE_FONT_RATIO) * (1 - NOTE_DROP_RATIO)
+  // 선을 그을 때 만드는 영역 높이(사진 높이 대비). 선은 이 영역의 아래 끝이다.
+  const commentLineBox = boxHeights.length ? average(boxHeights) : DEFAULT_NOTE_FONT / NOTE_FONT_RATIO / photoHeight
 
   const caretBox = (x: number, y: number) => {
     const width = CARET_SIZE.width / (size.width || 1)
@@ -375,12 +438,17 @@ export default function ReviewCanvas({
       : tool === 'CARET'
         ? caretBox(gesture.x1, gesture.y1)
         : {
+            // 가로로 한 줄만 긋는다. 처음 누른 높이가 선이고, 영역은 그 선을 아래 끝으로 한 평균 박스 높이다.
             x: Math.min(gesture.x0, gesture.x1),
-            y: Math.min(gesture.y0, gesture.y1),
+            y: Math.max(0, gesture.y0 - commentLineBox),
             width: Math.abs(gesture.x1 - gesture.x0),
-            height: Math.abs(gesture.y1 - gesture.y0),
+            height: Math.min(gesture.y0, commentLineBox),
           }
-  const preview = drawRect ? { region: drawRect, tool: tool ?? 'UNDERLINE' } : draft?.region.pageId === page.id ? draft : null
+  // 그어 둔(저장 전) 표시를 끌고 있으면 옮긴 자리로 보여준다.
+  const movedDraft =
+    draft && gesture?.type === 'draft' ? { ...draft, region: { ...draft.region, x: draft.region.x + gesture.dx, y: draft.region.y + gesture.dy } } : draft
+  // 최종 저장한 학습지에서는 긋기·미리보기를 하지 않는다.
+  const preview = readOnly ? null : drawRect ? { region: drawRect, tool: tool ?? 'UNDERLINE' } : movedDraft?.region.pageId === page.id ? movedDraft : null
 
   // 메모: AI 첨삭은 고칠 말(삭제는 메모 없음), 수기 첨삭은 코멘트.
   // 기본 자리는 위치가 확실하면 표시 바로 위, 서버가 위치를 확신하지 못하면 사진 옆 여백이다.
@@ -429,7 +497,7 @@ export default function ReviewCanvas({
       select: () => onSelectComment(comment.id),
       uncertain: false,
       region,
-      fontSize: DEFAULT_NOTE_FONT,
+      fontSize: commentNoteFont,
     })
   })
   // 옆 여백 메모는 표시와 같은 높이에 두되 같은 쪽끼리 겹치지 않게 쌓는다.
@@ -486,10 +554,14 @@ export default function ReviewCanvas({
   const defaultPosition = (item: NoteItem): NotePosition => {
     if (!item.uncertain) {
       const placed = autoPlaced.get(item.key)
-      // 배치에 없는 메모(수기 첨삭, 나중에 생긴 첨삭)는 표시 바로 위에 둔다.
-      return placed
-        ? { x: placed.left / size.width, y: placed.top / size.height }
-        : { x: item.region.x, y: item.region.y - (item.fontSize * NOTE_LINE_HEIGHT + NOTE_SPACE) / size.height }
+      if (placed) return { x: placed.left / size.width, y: placed.top / size.height }
+      // 수기 첨삭 메모: 선(영역 아래 끝)에서 평균 거리만큼 띄워 그 위에 둔다. 예전에 박스로 저장된 것도 아래 끝을 선으로 본다.
+      if (item.key.startsWith('comment-')) {
+        const lineY = item.region.y + item.region.height
+        return { x: item.region.x, y: lineY - (commentNoteOffset + item.fontSize * NOTE_LINE_HEIGHT) / size.height }
+      }
+      // 배치에 없는 AI 메모(나중에 생긴 첨삭)는 표시 바로 위에 둔다.
+      return { x: item.region.x, y: item.region.y - (item.fontSize * NOTE_LINE_HEIGHT + NOTE_SPACE) / size.height }
     }
     const left = sideNotes.find((note) => note.key === item.key)?.side === 'left'
     return { x: left ? -(GUTTER - 4) / size.width : (size.width + 8) / size.width, y: (sideTops.get(item.key) ?? 0) / size.height }
@@ -505,7 +577,9 @@ export default function ReviewCanvas({
   const sideWidth = GUTTER - 12
   // 기본은 모두 진한 색이다. 무언가를 고르면 고른 것만 진하게 두고 나머지는 흐리게 한다.
   const hasSelection = selectedId !== null || selectedCommentId !== null
-  const dim = (selected: boolean) => (hasSelection && !selected ? 'opacity-40' : '')
+  // 수기 첨삭을 긋고 있거나 그어 두고 아직 저장하지 않았으면, 지금 쓰는 것에 집중하도록 다른 표시·메모를 모두 흐리게 한다.
+  const drafting = drawRect !== null || draft !== null
+  const dim = (selected: boolean) => (drafting || (hasSelection && !selected) ? 'opacity-40' : '')
   const gutter = items.some((item) => item.uncertain) ? GUTTER : 0
   // 양옆 메모 여백을 뺀 영역 안에 사진 비율을 지키며 가장 크게 들어가는 상자
   const photoStyle: CSSProperties = {
@@ -516,10 +590,17 @@ export default function ReviewCanvas({
   const cursor = drawing ? 'cursor-crosshair' : gesture?.type === 'pan' ? 'cursor-grabbing' : zoom > 1 ? 'cursor-grab' : ''
 
   // 손 모드에서만 표시를 누르고 끌어 옮길 수 있다. 도구를 켜면 영역 고르기를 막지 않게 비켜 둔다.
-  const markInteraction = drawing ? 'pointer-events-none' : 'cursor-move touch-none'
+  const markInteraction = drawing ? 'pointer-events-none' : readOnly ? 'cursor-pointer' : 'cursor-move touch-none'
 
   return (
-    <div className="flex min-w-px flex-1 flex-col gap-ds-16 rounded-ds-large bg-background-neutral-weak px-ds-24 py-ds-20 font-sans">
+    // 사진 밖 빈 바탕(data-canvas-background가 붙은 곳)을 누르면 알린다. 사진·버튼·메모 위를 누른 것은 무시한다.
+    <div
+      data-canvas-background
+      onPointerDown={(event) => {
+        if (event.button === 0 && event.target instanceof HTMLElement && event.target.hasAttribute('data-canvas-background')) onBackgroundClick?.()
+      }}
+      className="flex min-w-px flex-1 flex-col gap-ds-16 rounded-ds-large bg-background-neutral-weak px-ds-24 py-ds-20 font-sans"
+    >
       <div className="flex items-center justify-between gap-ds-16">
         <div className="flex h-[36px] min-w-px items-center gap-ds-24 text-label2-medium text-ds-gray-600">
           <p className="flex min-w-px items-center gap-ds-8">
@@ -535,12 +616,12 @@ export default function ReviewCanvas({
         </div>
         <div className="flex shrink-0 items-center gap-ds-8">
           <ZoomControl zoom={zoom} onZoomChange={setZoom} />
-          <EditorToolbar tool={tool} kind={kind} onChange={onToolChange} />
+          {!readOnly && <EditorToolbar tool={tool} kind={kind} onChange={onToolChange} locked={draft !== null} />}
         </div>
       </div>
 
-      <div className="flex min-h-px flex-1 gap-ds-16">
-        <div className="flex shrink-0 flex-col justify-between border-r border-solid border-border-default pr-ds-16">
+      <div data-canvas-background className="flex min-h-px flex-1 gap-ds-16">
+        <div className="flex shrink-0 flex-col justify-between border-r border-solid border-border-neutral-default pr-ds-16">
           <ol aria-label="학습지 페이지" className="flex flex-col gap-ds-20 overflow-y-auto">
             {pages.map((item, pageIndex) => {
               const selected = item.id === page.id
@@ -552,7 +633,7 @@ export default function ReviewCanvas({
                     aria-current={selected ? 'page' : undefined}
                     onClick={() => onPageChange(item.id)}
                     className={`relative block h-[72px] w-[48px] overflow-hidden rounded-ds-small border border-solid bg-background-neutral-default ${
-                      selected ? 'border-border-strong' : 'border-transparent'
+                      selected ? 'border-border-neutral-strong' : 'border-transparent hover:border-border-neutral-default'
                     }`}
                   >
                     {imageUrls[item.id] && <img src={imageUrls[item.id]} alt="" className="absolute inset-0 size-full object-cover" />}
@@ -569,13 +650,17 @@ export default function ReviewCanvas({
 
         {/* PDF 저장은 이 영역(사진 + 첨삭 표시 + 옆 여백 메모)을 이미지로 뜬다. 사진이 다 뜨면 data-ready가 true다. */}
         <div
+          ref={viewportRef}
+          role="region"
+          aria-label="학습지 캔버스"
           data-export-photo
+          data-canvas-background
           data-ready={photoReady}
           className="flex min-w-px flex-1 items-center justify-center overflow-hidden px-ds-24 [container-type:size]"
         >
           <div
             ref={photoRef}
-            className={`relative shrink-0 touch-none ${gesture ? '' : 'transition-transform'} ${cursor}`}
+            className={`relative shrink-0 touch-none ${cursor}`}
             style={photoStyle}
             onPointerDown={(event) => {
               if (event.button !== 0) return
@@ -585,7 +670,7 @@ export default function ReviewCanvas({
                 setGesture({ type: 'draw', x0: x, y0: y, x1: x, y1: y })
               } else if (zoom > 1) {
                 event.currentTarget.setPointerCapture(event.pointerId)
-                setGesture({ type: 'pan', clientX: event.clientX, clientY: event.clientY, panX, panY })
+                setGesture({ type: 'pan', clientX: event.clientX, clientY: event.clientY })
               }
             }}
             onPointerMove={(event) => {
@@ -593,8 +678,13 @@ export default function ReviewCanvas({
               if (gesture.type === 'draw') {
                 const { x, y } = pointOf(event)
                 setGesture({ ...gesture, x1: x, y1: y })
+              } else if (gesture.type === 'draft') {
+                if (!draft) return
+                const { x, y } = pointOf(event)
+                setGesture({ ...gesture, ...limitShift([draft.region], x - gesture.x0, y - gesture.y0) })
               } else if (gesture.type === 'pan') {
-                setPan({ pageId: page.id, x: gesture.panX + event.clientX - gesture.clientX, y: gesture.panY + event.clientY - gesture.clientY })
+                movePan(event.clientX - gesture.clientX, event.clientY - gesture.clientY, zoom)
+                setGesture({ type: 'pan', clientX: event.clientX, clientY: event.clientY })
               } else if (gesture.type === 'note') {
                 // 메모는 사진 옆 여백까지 옮길 수 있다. 화면에 보이는(확대된) 사진 크기로 나눠 0~1 좌표로 바꾼다.
                 const rect = photoRef.current!.getBoundingClientRect()
@@ -607,6 +697,7 @@ export default function ReviewCanvas({
                   y: clamp(gesture.y0 + (event.clientY - gesture.clientY) / rect.height, 0, 1 - NOTE_HEIGHT / (size.height || 1)),
                 })
               } else {
+                if (readOnly) return
                 const { x, y } = pointOf(event)
                 const moved = gesture.moved || Math.hypot(event.clientX - gesture.clientX, event.clientY - gesture.clientY) > DRAG_THRESHOLD
                 setGesture({ ...gesture, moved, ...limitShift(regionsOf(gesture.key), x - gesture.x0, y - gesture.y0) })
@@ -616,10 +707,12 @@ export default function ReviewCanvas({
               if (gesture?.type === 'draw') {
                 // 너무 작게 끈 것은 클릭으로 보고 무시한다. 삽입(∨)은 크기가 고정이라 누르기만 해도 놓는다.
                 if (drawRect && (tool === 'CARET' || drawRect.width > 0.01)) onDraw({ pageId: page.id, ...drawRect })
+              } else if (gesture?.type === 'draft') {
+                if (movedDraft && (gesture.dx || gesture.dy)) onDraftMove?.(movedDraft.region)
               } else if (gesture?.type === 'move') {
                 const isAi = gesture.key.startsWith('ai-')
                 const id = Number(gesture.key.slice(gesture.key.indexOf('-') + 1))
-                if (!gesture.moved) {
+                if (!gesture.moved || readOnly) {
                   if (isAi) onSelect(id)
                   else onSelectComment(id)
                 } else {
@@ -641,6 +734,18 @@ export default function ReviewCanvas({
             {imageUrls[page.id] ? (
               <img src={imageUrls[page.id]} alt={`${index + 1}쪽 학습지 사진`} draggable={false}
                 onLoad={(event) => setLoadedSrc(event.currentTarget.src)} className="absolute inset-0 size-full rounded-ds-small select-none" />
+            ) : imageErrors[page.id] ? (
+              // 못 받았으면 "불러오는 중"에 멈추지 않고 이유와 다시 시도 버튼을 보여준다.
+              <div
+                role="alert"
+                className="absolute inset-0 flex flex-col items-center justify-center gap-ds-12 rounded-ds-small bg-background-neutral-subtle px-ds-16 text-center"
+                onPointerDown={(event) => event.stopPropagation()}
+              >
+                <p className="text-body2-regular text-text-neutral-muted">{imageErrors[page.id]}</p>
+                <ActionButton size="sm" variant="secondary" onClick={() => onRetryImage(page.id)}>
+                  다시 시도
+                </ActionButton>
+              </div>
             ) : (
               <div role="status" className="absolute inset-0 grid place-items-center rounded-ds-small bg-background-neutral-subtle text-body2-regular text-text-neutral-muted">
                 사진을 불러오고 있어요...
@@ -672,7 +777,7 @@ export default function ReviewCanvas({
                       onClick={(event) => {
                         if (event.detail === 0) onSelect(correction.id)
                       }}
-                      className={`absolute ${tone} ${dim(selected)} ${markInteraction} ${correction.edit?.operation === 'INSERT' ? 'pointer-events-none' : ''}`}
+                      className={`absolute ${tone} ${dim(selected)} ${markInteraction} ${!readOnly && correction.edit?.operation === 'INSERT' ? 'pointer-events-none' : ''}`}
                       style={regionStyle(region)}
                     >
                       {/* 삽입 ∨ 높이는 이 첨삭 메모 글자 크기(박스 높이에서 추측)의 절반이다. */}
@@ -681,7 +786,7 @@ export default function ReviewCanvas({
                         thick={selected}
                         dashed={correction.locationUncertain}
                         caretHeight={aiNoteFont(region) / 2}
-                        handle={!drawing}
+                        handle={!drawing && !readOnly}
                       />
                     </button>
                   ))
@@ -745,10 +850,12 @@ export default function ReviewCanvas({
                   key={note.key}
                   type="button"
                   title={note.text}
-                  tabIndex={-1}
+                  tabIndex={readOnly ? 0 : -1}
+                  onClick={(event) => { if (readOnly && event.detail === 0) note.select() }}
                   onPointerDown={(event) => {
                     event.stopPropagation()
                     if (drawing || event.button !== 0) return
+                    if (readOnly) { note.select(); return }
                     photoRef.current!.setPointerCapture(event.pointerId)
                     setGesture({ type: 'note', key: note.key, clientX: event.clientX, clientY: event.clientY, x0: note.x, y0: note.y, x: note.x, y: note.y, moved: false })
                   }}
@@ -756,7 +863,7 @@ export default function ReviewCanvas({
                   className={`absolute flex items-center rounded-[4px] bg-[var(--opacity-white-a30)] px-ds-4 font-medium ${note.tone} ${
                     note.selected ? 'font-semibold' : ''
                   } ${note.uncertain && note.x < 0 ? 'justify-end text-right' : ''} ${dim(note.selected)} ${
-                    drawing ? 'pointer-events-none' : 'cursor-move touch-none'
+                    drawing ? 'pointer-events-none' : readOnly ? 'cursor-pointer' : 'cursor-move touch-none'
                   }`}
                   style={{
                     left: `${note.x * 100}%`,
@@ -771,12 +878,36 @@ export default function ReviewCanvas({
                 </button>
               ))}
 
-              {/* 고르고 있거나 골라 둔 영역: 점선 상자와 그 도구 모양으로 미리 보여준다. */}
+              {/* 긋고 있거나 그어 둔 수기 첨삭: 그 도구 모양(선·화살표·∨)만 미리 보여준다. 그어 둔 것은 저장 전에도 끌어 옮길 수 있다. */}
               {preview && (
-                <span aria-hidden="true" className={`pointer-events-none absolute ${toneOf(kind)}`} style={regionStyle(preview.region)}>
-                  {/* ∨는 영역 자체가 모양이라 점선 상자를 겹치지 않는다. */}
-                  {preview.tool !== 'CARET' && <Mark shape="box" thick={false} dashed />}
+                <span
+                  aria-hidden="true"
+                  className={`absolute ${toneOf(kind)} ${!drawRect && onDraftMove ? 'cursor-move touch-none' : 'pointer-events-none'}`}
+                  style={regionStyle(preview.region)}
+                  onPointerDown={(event) => {
+                    if (drawRect || !onDraftMove || event.button !== 0) return
+                    // 새로 긋기(사진 틀의 pointerdown)로 넘어가지 않게 막고, 이어지는 움직임은 사진 틀이 받는다.
+                    event.stopPropagation()
+                    photoRef.current!.setPointerCapture(event.pointerId)
+                    const { x, y } = pointOf(event)
+                    setGesture({ type: 'draft', x0: x, y0: y, dx: 0, dy: 0 })
+                  }}
+                >
                   <Mark shape={SHAPE_BY_HIGHLIGHT[preview.tool]} thick />
+                  {/* 입력 중인 수정 제안: 저장된 수기 첨삭 메모와 같은 자리(선에서 평균 거리 위)·크기로 보여준다. */}
+                  {!drawRect && draftText.trim() && (
+                    <span
+                      className="pointer-events-none absolute left-0 flex items-center rounded-[4px] bg-[var(--opacity-white-a30)] px-ds-4 font-medium whitespace-nowrap"
+                      style={{
+                        bottom: commentNoteOffset,
+                        fontSize: commentNoteFont,
+                        lineHeight: NOTE_LINE_HEIGHT,
+                        height: commentNoteFont * NOTE_LINE_HEIGHT,
+                      }}
+                    >
+                      {draftText.trim()}
+                    </span>
+                  )}
                 </span>
               )}
               </>

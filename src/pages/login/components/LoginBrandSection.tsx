@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import background from '../../../assets/login/brand-background.jpg'
 import logo from '../../../assets/login/brand-logo.svg'
 import illustration from '../../../assets/login/correction-illustration.png'
@@ -13,10 +14,10 @@ export default function LoginBrandSection({ className = '' }: { className?: stri
       <img src={background} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 size-full object-cover" />
 
       <div className="flex flex-col gap-ds-60">
-        <div className="flex items-center gap-ds-8" aria-label="AUTEDI">
+        <Link to="/" className="flex w-fit items-center gap-ds-8 rounded-ds-small focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand-focus" aria-label="AUTEDI 로그인 페이지로 이동">
           <img src={logo} alt="" className="shrink-0" />
           <span className="font-brand text-h1 font-bold text-text-brand-strong">AUTEDI</span>
-        </div>
+        </Link>
 
         <div className="flex flex-col items-center gap-ds-24 py-ds-48">
           <img src={illustration} alt="" aria-hidden="true" width="300" height="300" className="aspect-square w-[300px] max-w-full object-contain" />

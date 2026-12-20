@@ -1,5 +1,6 @@
 import axios, { type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios'
 import { useAuthStore } from '../stores/useAuthStore'
+import { userMessageFor } from './errorMessages'
 
 export const apiClient = axios.create({
   baseURL: import.meta.env.DEV ? '/' : import.meta.env.VITE_API_BASE_URL,
@@ -36,19 +37,22 @@ function retryAfterSeconds(value: unknown): number | undefined {
 export class ApiError extends Error {
   readonly status?: number
   readonly code?: string
+  /** 중복 후보 등 서버가 error에 내려준 상세 정보. */
+  readonly details?: unknown
   /** 429일 때 서버가 알려준 재시도 대기 시간(초) */
   readonly retryAfter?: number
 
-  constructor(message: string, options: { status?: number; code?: string; retryAfter?: number; cause?: unknown } = {}) {
+  constructor(message: string, options: { status?: number; code?: string; details?: unknown; retryAfter?: number; cause?: unknown } = {}) {
     super(message, { cause: options.cause })
     this.status = options.status
     this.code = options.code
+    this.details = options.details
     this.retryAfter = options.retryAfter
   }
 }
 
 /** 공통 응답 봉투를 풀어 result를 돌려준다. 실패하면 ApiError를 던진다. result 모양 검사는 호출하는 쪽에서 한다. */
-export async function request(config: AxiosRequestConfig, fallbackMessage: string): Promise<unknown> {
+export async function request(config: AxiosRequestConfig, fallbackMessage: string, options: { allowEmptyResponse?: boolean } = {}): Promise<unknown> {
   let response
   try {
     response = await apiClient.request(config)
@@ -62,9 +66,11 @@ export async function request(config: AxiosRequestConfig, fallbackMessage: strin
         { cause: error },
       )
     }
-    throw new ApiError(serverMessage(failed.data) ?? fallbackMessage, {
+    const code = serverCode(failed.data)
+    throw new ApiError(userMessageFor(code) ?? serverMessage(failed.data) ?? fallbackMessage, {
       status: failed.status,
-      code: serverCode(failed.data),
+      code,
+      details: (failed.data as { error?: unknown } | null)?.error,
       retryAfter: retryAfterSeconds(failed.headers['retry-after']),
       cause: error,
     })
@@ -72,8 +78,11 @@ export async function request(config: AxiosRequestConfig, fallbackMessage: strin
 
   if (response.status === 204) return null
   const data: unknown = response.data
+  // 삭제처럼 응답 본문이 없는 API에만 명시적으로 허용한다. 실패 봉투는 그대로 검사한다.
+  if (options.allowEmptyResponse && (data == null || data === '')) return null
   if ((data as { isSuccess?: unknown } | null)?.isSuccess !== true) {
-    throw new ApiError(serverMessage(data) ?? fallbackMessage, { status: response.status, code: serverCode(data) })
+    const code = serverCode(data)
+    throw new ApiError(userMessageFor(code) ?? serverMessage(data) ?? fallbackMessage, { status: response.status, code, details: (data as { error?: unknown } | null)?.error })
   }
   return (data as { result?: unknown }).result ?? null
 }
