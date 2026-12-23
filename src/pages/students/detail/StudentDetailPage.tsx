@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
 import { deleteStudent } from '../../../apis/students'
 import backIcon from '../../../assets/students/back.svg'
 import plusIcon from '../../../assets/design-system/student-add.svg'
 import ActionButton from '../../../components/common/ActionButton'
 import { useAuthStore } from '../../../stores/useAuthStore'
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal'
+import { useStudentRegistrationReturn } from '../studentRegistrationReturn'
 import { invalidateStudentLists } from '../../../queries/invalidate'
 import { queryKeys, studentProfileQuery } from '../../../queries/queries'
 import { queryClient } from '../../../queries/queryClient'
@@ -21,6 +22,11 @@ export default function StudentDetailPage() {
 
 function StudentDetailContent({ studentId }: { studentId: string }) {
   const navigate = useNavigate()
+  const location = useLocation()
+  const registrationReturnKey = useStudentRegistrationReturn(({ entry }) =>
+    entry && entry.listKey === location.state?.registrationReturnKey ? entry.listKey : undefined,
+  )
+  const registrationReturnState = registrationReturnKey ? { registrationReturnKey } : undefined
   const user = useAuthStore(state => state.user)
   const canDeleteStudent = user?.role === 'DIRECTOR'
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -28,7 +34,7 @@ function StudentDetailContent({ studentId }: { studentId: string }) {
   const tabs = [{ to: `/students/${studentId}`, label: '성장 리포트', end: true }, { to: `/students/${studentId}/worksheets`, label: '첨삭 결과물' }, { to: `/students/${studentId}/info`, label: '학생 정보' }]
   return (
     <div className="flex min-h-full min-w-0 flex-col gap-ds-40 bg-background-neutral-default py-ds-40 pr-[calc(120px+var(--spacing-48))] pl-ds-48 max-xl:pr-ds-48 max-sm:px-ds-24">
-      <Link to="/students" className="flex w-fit items-center gap-ds-8 rounded-[4px] text-label1-medium text-ds-gray-500 hover:text-text-neutral-default focus-visible:text-text-neutral-default focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-border-brand-focus">
+      <Link to="/students" state={registrationReturnState} className="flex w-fit items-center gap-ds-8 rounded-[4px] text-label1-medium text-ds-gray-500 hover:text-text-neutral-default focus-visible:text-text-neutral-default focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-border-brand-focus">
         <span aria-hidden="true" className="size-ds-16 shrink-0 -scale-x-100 bg-current mask-center mask-no-repeat" style={{ maskImage: `url("${backIcon}")` }} />학생 목록
       </Link>
       {isLoading ? <p role="status" className="py-ds-48 text-center text-body2-regular text-text-neutral-subtle">학생 정보를 불러오는 중이에요.</p> : !student ? (
@@ -43,7 +49,7 @@ function StudentDetailContent({ studentId }: { studentId: string }) {
           </div>
           <div className="flex flex-wrap items-end justify-between border-b border-border-neutral-default">
             <nav aria-label="학생 상세 메뉴" className="flex min-w-0">
-              {tabs.map(tab => <NavLink key={tab.to} to={tab.to} end={tab.end} className={({ isActive }) => `-mb-px flex h-[65px] items-center whitespace-nowrap border-b-2 px-ds-16 text-label2-semibold ${isActive ? 'border-border-brand-default text-text-brand-strong' : 'border-transparent text-text-neutral-subtle hover:text-text-neutral-default'}`}>{tab.label}</NavLink>)}
+              {tabs.map(tab => <NavLink key={tab.to} to={tab.to} state={registrationReturnState} end={tab.end} className={({ isActive }) => `-mb-px flex h-[65px] items-center whitespace-nowrap border-b-2 px-ds-16 text-label2-semibold ${isActive ? 'border-border-brand-default text-text-brand-strong' : 'border-transparent text-text-neutral-subtle hover:text-text-neutral-default'}`}>{tab.label}</NavLink>)}
             </nav>
             <div className="flex gap-ds-16 py-ds-12">
               {canDeleteStudent && <ActionButton size="md" variant="secondary" onClick={() => setDeleteOpen(true)}>퇴원 처리</ActionButton>}

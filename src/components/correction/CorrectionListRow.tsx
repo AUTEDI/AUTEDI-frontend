@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import worksheetIcon from '../../assets/students/worksheet.svg'
 import type { Correction, CorrectionPerson, CorrectionStatus } from '../../types/correction'
 import { correctionLink } from './correctionLink'
 
@@ -36,9 +37,15 @@ function PersonCell({ person }: { person: CorrectionPerson }) {
   )
 }
 
-export default function CorrectionListRow({ correction }: { correction: Correction }) {
+export default function CorrectionListRow({ correction, showDocumentIcon = false }: { correction: Correction; showDocumentIcon?: boolean }) {
   const link = correctionLink(correction)
   const title = correction.title || '제목 없는 첨삭'
+  const titleContent = showDocumentIcon ? (
+    <span className="flex items-center gap-ds-8">
+      <img src={worksheetIcon} alt="" className="size-[28px] shrink-0" />
+      <span className="truncate">{title}</span>
+    </span>
+  ) : title
 
   return (
     <tr className="h-ds-60 border-b border-border-neutral-weak text-caption text-text-neutral-muted hover:bg-background-neutral-weak">
@@ -50,10 +57,10 @@ export default function CorrectionListRow({ correction }: { correction: Correcti
             className="block truncate rounded-ds-small hover:text-text-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand-focus"
             title={correction.status === 'draft' ? `${title} 이어서 첨삭하기` : `${title} 첨삭 결과 보기`}
           >
-            {title}
+            {titleContent}
           </Link>
         ) : (
-          <span className="block truncate text-text-neutral-subtle" title="아직 열 수 없는 학습지예요.">{title}</span>
+          <span className="block truncate text-text-neutral-subtle" title="아직 열 수 없는 학습지예요.">{titleContent}</span>
         )}
       </td>
       <td className="p-0">{statusLabels[correction.status]}</td>

@@ -4,7 +4,7 @@ import type { AuthUser } from '../../types/auth'
 import useAccountSettings from '../../pages/account/useAccountSettings'
 import ActionButton from '../common/ActionButton'
 import AccountTextField from './AccountTextField'
-import SuccessModal from '../common/SuccessModal'
+import NoticeModal from '../common/NoticeModal'
 
 export default function AccountSettingsForm({ user }: { user: AuthUser }) {
   const navigate = useNavigate()
@@ -52,6 +52,6 @@ export default function AccountSettingsForm({ user }: { user: AuthUser }) {
         </div>
       </div>
     </form>
-    {form.completed && <SuccessModal title="계정 설정이 완료되었어요" description="메인 화면으로 이동할게요" onClose={goHome} />}
+    {form.completed && <NoticeModal title="계정 설정이 완료되었어요" description="메인 화면으로 이동할게요" onClose={goHome} />}
   </>
 }

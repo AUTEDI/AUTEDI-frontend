@@ -9,12 +9,14 @@ import type { AcademySettings } from '../../../types/academy'
 import type { DuplicateStudentCandidate, Student, StudentDraft } from '../../../types/student'
 import { formatStudentGrade } from '../studentFilters'
 import { formatStudentPhone, toStudentCreateRequest, toStudentDraft, toStudentUpdateRequest, validateStudentDraft, type StudentFormErrors } from '../studentRegistration'
+import type { StudentRegistrationReview } from '../studentRegistrationReturn'
 
 type StudentFormModalProps = {
   onClose: () => void
   onCreate: (student: Student) => void
-  onUseExisting: (student: DuplicateStudentCandidate) => void
+  onUseExisting: (student: DuplicateStudentCandidate, review: StudentRegistrationReview) => void
   studentToEdit?: Student
+  registrationReview?: StudentRegistrationReview
 }
 
 function FieldLabel({ children, required = false }: { children: string; required?: boolean }) {
@@ -36,7 +38,7 @@ export default function StudentFormModal(props: StudentFormModalProps) {
   return <StudentFormContent {...props} settings={data} />
 }
 
-function StudentFormContent({ onClose, onCreate, onUseExisting, settings, studentToEdit }: StudentFormModalProps & { settings: AcademySettings }) {
+function StudentFormContent({ onClose, onCreate, onUseExisting, settings, studentToEdit, registrationReview }: StudentFormModalProps & { settings: AcademySettings }) {
   const headingId = useId()
   const nameRef = useRef<HTMLInputElement>(null)
   const gradeRef = useRef<HTMLButtonElement>(null)
@@ -44,15 +46,15 @@ function StudentFormContent({ onClose, onCreate, onUseExisting, settings, studen
   const studentPhoneRef = useRef<HTMLInputElement>(null)
   const guardianPhoneRef = useRef<HTMLInputElement>(null)
   const busy = useRef(false)
-  const [draft, setDraft] = useState<StudentDraft>(() => toStudentDraft(studentToEdit, settings))
-  const [original] = useState(draft)
+  const [original] = useState(() => toStudentDraft(studentToEdit, settings))
+  const [draft, setDraft] = useState<StudentDraft>(registrationReview?.draft ?? original)
   const gradeOptions = settings.grades.filter(grade => grade.enabled || String(grade.id) === original.gradeId).map(grade => ({ value: String(grade.id), label: formatStudentGrade(grade.name), disabled: !grade.enabled }))
   const classOptions = settings.classes.map(item => ({ value: String(item.id), label: item.name }))
   const [errors, setErrors] = useState<StudentFormErrors>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [serverError, setServerError] = useState('')
-  const [duplicates, setDuplicates] = useState<DuplicateStudentCandidate[] | null>(null)
-  const [duplicateName, setDuplicateName] = useState<string>()
+  const [duplicates, setDuplicates] = useState<DuplicateStudentCandidate[] | null>(registrationReview?.candidates ?? null)
+  const [duplicateName, setDuplicateName] = useState(registrationReview?.draft.name.trim())
   const hasDuplicateName = draft.name.trim() === duplicateName
   const contactFieldClassName = `[&>div]:rounded-ds-small ${studentToEdit ? '[&>div]:h-[46px] [&_input]:text-label1-semibold' : '[&>div]:h-[42px]'}`
 
@@ -105,7 +107,7 @@ function StudentFormContent({ onClose, onCreate, onUseExisting, settings, studen
             {duplicates.length > 0 && <ul className="flex flex-col gap-ds-8">
               {duplicates.map(student => (
                 <li key={student.id}>
-                  <button type="button" onClick={() => onUseExisting(student)} className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-ds-12 rounded-ds-medium bg-background-brand-weak p-ds-20 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand-focus">
+                  <button type="button" onClick={() => onUseExisting(student, { draft, candidates: duplicates })} className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-ds-12 rounded-ds-medium bg-background-brand-weak p-ds-20 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand-focus">
                     <span className="flex min-w-0 items-center gap-ds-12">
                       <span aria-hidden="true" className="flex size-ds-36 shrink-0 items-center justify-center rounded-ds-full bg-icon-brand-weak text-body1-medium text-icon-brand-strong">{Array.from(student.name.trim())[0]}</span>
                       <span className="break-all text-h3 text-text-neutral-default">{student.name}</span>
@@ -154,7 +156,7 @@ function StudentFormContent({ onClose, onCreate, onUseExisting, settings, studen
         </div>
         <div className="flex gap-ds-12 pt-ds-24 pb-ds-48">
           <ActionButton size="md" variant="secondary" disabled={isSubmitting} className="min-w-0 flex-1" onClick={onClose}>취소</ActionButton>
-          <ActionButton size="md" type="submit" disabled={isSubmitting} className="min-w-0 flex-1">{isSubmitting ? '저장 중…' : studentToEdit ? '변경 내용 저장하기' : '등록하기'}</ActionButton>
+          <ActionButton size="md" type="submit" disabled={isSubmitting || hasDuplicateName} className="min-w-0 flex-1">{isSubmitting ? '저장 중…' : studentToEdit ? '변경 내용 저장하기' : '등록하기'}</ActionButton>
         </div>
       </form>}
     </Modal>

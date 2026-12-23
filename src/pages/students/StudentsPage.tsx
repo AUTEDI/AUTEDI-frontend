@@ -1,21 +1,26 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
-import SuccessModal from '../../components/common/SuccessModal'
+import { useLocation, useNavigate } from 'react-router'
+import NoticeModal from '../../components/common/NoticeModal'
 import ActionButton from '../../components/common/ActionButton'
 import type { Student } from '../../types/student'
 import StudentCard from './components/StudentCard'
 import StudentFilterBar from './components/StudentFilterBar'
 import StudentFormModal from './components/StudentFormModal'
 import { UNASSIGNED_CLASS, type StudentFilters } from './studentFilters'
+import { clearStudentRegistrationReturn, useStudentRegistrationReturn } from './studentRegistrationReturn'
 import useStudents from './useStudents'
 
 const initialFilters: StudentFilters = { query: '', grade: '', className: '' }
 
 export default function StudentsPage() {
   const navigate = useNavigate()
-  const [searchInput, setSearchInput] = useState('')
-  const [filters, setFilters] = useState(initialFilters)
-  const [registerOpen, setRegisterOpen] = useState(false)
+  const location = useLocation()
+  const registrationReturn = useStudentRegistrationReturn(({ entry }) =>
+    entry && (entry.listKey === location.key || entry.listKey === location.state?.registrationReturnKey) ? entry : null,
+  )
+  const [searchInput, setSearchInput] = useState(registrationReturn?.searchInput ?? '')
+  const [filters, setFilters] = useState(registrationReturn?.filters ?? initialFilters)
+  const [registerOpen, setRegisterOpen] = useState(Boolean(registrationReturn))
   const [notice, setNotice] = useState('')
   const [filterVersion, setFilterVersion] = useState(0)
   const { list, error, isLoading, isRefreshing, canLoadMore, gradeOptions, classOptions, optionsError, reloadOptions, isLoadingMore, moreError, loadMore, reload, invalidate } = useStudents(filters)
@@ -23,8 +28,13 @@ export default function StudentsPage() {
   function showStudent(name: string) {
     setSearchInput(name)
     setFilters({ ...initialFilters, query: name })
-    setRegisterOpen(false)
+    closeRegistration()
     setFilterVersion(previous => previous + 1)
+  }
+
+  function closeRegistration() {
+    clearStudentRegistrationReturn()
+    setRegisterOpen(false)
   }
 
   function registered(student: Student) {
@@ -53,7 +63,7 @@ export default function StudentsPage() {
         onFiltersChange={setFilters}
         gradeOptions={gradeOptions}
         classOptions={classOptions}
-        onRegister={() => setRegisterOpen(true)}
+        onRegister={() => { clearStudentRegistrationReturn(); setRegisterOpen(true) }}
       />
       {optionsError && <div className="flex flex-wrap items-center gap-ds-12"><p role="alert" className="text-label2-medium text-text-accent-red">{optionsError}</p><ActionButton variant="secondary" onClick={reloadOptions}>학년·반 다시 불러오기</ActionButton></div>}
       <section aria-label="학생 조회 결과" aria-busy={isLoading || isRefreshing || isLoadingMore}>
@@ -84,10 +94,15 @@ export default function StudentsPage() {
         )}
       </section>
       {registerOpen && <StudentFormModal
-        onClose={() => setRegisterOpen(false)} onCreate={registered}
-        onUseExisting={student => navigate(`/students/${student.id}`)}
+        registrationReview={registrationReturn ?? undefined}
+        onClose={closeRegistration} onCreate={registered}
+        onUseExisting={(student, review) => {
+          const registrationReturnKey = location.key
+          useStudentRegistrationReturn.setState({ entry: { ...review, listKey: registrationReturnKey, searchInput, filters } })
+          navigate(`/students/${student.id}`, { state: { registrationReturnKey } })
+        }}
       />}
-      {notice && <SuccessModal title={notice} onClose={() => setNotice('')} />}
+      {notice && <NoticeModal title={notice} onClose={() => setNotice('')} />}
     </div>
   )
 }

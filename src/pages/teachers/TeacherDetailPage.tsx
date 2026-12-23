@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { Link, Outlet, useNavigate, useParams } from 'react-router'
 import backIcon from '../../assets/students/back.svg'
 import ActionButton from '../../components/common/ActionButton'
-import SuccessModal from '../../components/common/SuccessModal'
+import NoticeModal from '../../components/common/NoticeModal'
 import { invalidateTeacherLists } from '../../queries/invalidate'
 import { teacherProfileQuery } from '../../queries/queries'
 import useApiQuery from '../../queries/useApiQuery'
@@ -40,8 +40,8 @@ function TeacherDetailContent({ teacherId }: { teacherId: string }) {
       <Outlet context={{ teacher } satisfies TeacherDetailContext} />
       {modal === 'edit' && <TeacherFormModal mode="edit" teacher={teacher} onClose={() => setModal(null)} onSaved={value => { updateData(value); invalidateTeacherLists(); setModal('saved') }} />}
       {modal === 'resign' && teacher.status !== 'RESIGNED' && <TeacherResignModal teacher={teacher} onClose={() => setModal(null)} onResigned={() => { updateData({ ...teacher, status: 'RESIGNED' }); invalidateTeacherLists(); setModal('resigned') }} />}
-      {modal === 'saved' && <SuccessModal title="선생님 정보 수정이 완료되었어요" onClose={closeSuccess} />}
-      {modal === 'resigned' && <SuccessModal title="퇴사 처리가 완료되었어요" description="선생님 관리 화면으로 이동할게요" onClose={closeSuccess} />}
+      {modal === 'saved' && <NoticeModal title="선생님 정보 수정이 완료되었어요" onClose={closeSuccess} />}
+      {modal === 'resigned' && <NoticeModal title="퇴사 처리가 완료되었어요" description="선생님 관리 화면으로 이동할게요" onClose={closeSuccess} />}
     </>}
   </div>
 }

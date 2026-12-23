@@ -20,7 +20,7 @@ export default function HistoryFilterBar({ items, searchInput, onSearchInputChan
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-ds-24">
-      <SearchBar value={searchInput} onValueChange={onSearchInputChange} onSearch={onSearch} label="첨삭 제목, 학생, 담당 선생님 검색" />
+      <SearchBar value={searchInput} onValueChange={onSearchInputChange} onSearch={onSearch} label="첨삭 제목, 학생, 담당 선생님 검색" placeholder="학생 혹은 제목을 검색하세요" />
       <div role="group" aria-label="첨삭 이력 필터" className="flex flex-wrap items-center gap-ds-10">
         <Select
           variant="filter"

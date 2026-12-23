@@ -3,7 +3,7 @@ import plusIcon from '../../assets/design-system/student-add.svg'
 import invitationInfo from '../../assets/teachers/invitation-info.svg'
 import ActionButton from '../../components/common/ActionButton'
 import ManagementCard from '../../components/common/ManagementCard'
-import SuccessModal from '../../components/common/SuccessModal'
+import NoticeModal from '../../components/common/NoticeModal'
 import SearchBar from '../../components/common/SearchBar'
 import { invalidateTeacherLists } from '../../queries/invalidate'
 import { prefetchTeacher } from '../../queries/prefetch'
@@ -39,6 +39,6 @@ export default function TeachersPage() {
       setInviteOpen(false); setNotice(`${invitation.email}로 초대 메일을 보냈어요.`)
       setInput(''); setKeyword(''); setPage(0); invalidateTeacherLists()
     }} />}
-    {notice && <SuccessModal title={notice} description="초대 링크는 24시간 동안 유효해요." onClose={() => setNotice('')} />}
+    {notice && <NoticeModal title={notice} description="초대 링크는 24시간 동안 유효해요." onClose={() => setNotice('')} />}
   </div>
 }

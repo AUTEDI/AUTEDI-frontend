@@ -55,7 +55,7 @@ export default function CorrectionList({
           </thead>
           <tbody>
             {!isLoading && items.length > 0 ? items.map((correction) => (
-              <CorrectionListRow key={correction.id} correction={correction} />
+              <CorrectionListRow key={correction.id} correction={correction} showDocumentIcon={variant === 'history' || variant === 'home'} />
             )) : (
               <tr className={variant === 'default' ? 'h-ds-60' : 'h-[180px]'}>
                 <td colSpan={5} className="p-0 text-center text-body2-regular text-text-neutral-subtle">

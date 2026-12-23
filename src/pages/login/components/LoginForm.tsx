@@ -2,7 +2,7 @@ import { useRef, useState, type SubmitEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { login } from '../../../apis/auth'
 import ActionButton from '../../../components/common/ActionButton'
-import SuccessModal from '../../../components/common/SuccessModal'
+import NoticeModal from '../../../components/common/NoticeModal'
 import TextField from '../../../components/common/TextField'
 import checkedIcon from '../../../assets/login/checkbox-checked.svg'
 import uncheckedIcon from '../../../assets/login/checkbox-unchecked.svg'
@@ -164,8 +164,8 @@ export default function LoginForm() {
         로그인에 문제가 있으신가요?{' '}
         <a href={`mailto:${LOGIN_SUPPORT.email}`} className="underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand-focus">운영팀에 문의해주세요.</a>
       </p>
-      {passwordChanged ? <SuccessModal title="비밀번호가 변경되었어요." description="새 비밀번호로 다시 로그인해주세요." onClose={dismissSuccess} />
-        : signupCompleted && <SuccessModal title="회원가입이 완료되었어요." description="가입한 이메일로 로그인해주세요." onClose={dismissSuccess} />}
+      {passwordChanged ? <NoticeModal title="비밀번호가 변경되었어요." description="새 비밀번호로 다시 로그인해주세요." onClose={dismissSuccess} />
+        : signupCompleted && <NoticeModal title="회원가입이 완료되었어요." description="가입한 이메일로 로그인해주세요." onClose={dismissSuccess} />}
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import type { Review } from '../../apis/review'
+import backIcon from '../../assets/students/back.svg'
 import ActionButton from '../common/ActionButton'
 import PdfWorksheetPages from '../../pages/corrections/components/PdfWorksheetPages'
 import ReviewCanvas from '../../pages/corrections/components/ReviewCanvas'
@@ -89,7 +90,13 @@ export default function SavedWorksheetView({ studentId, studentName = '학생', 
     return () => { active = false; if (url) URL.revokeObjectURL(url) }
   }, [worksheetId, page, pageCount, retry])
   return <section className="flex min-w-0 flex-col gap-ds-20" aria-label="저장된 첨삭 결과물">
-    <div className="flex flex-wrap items-center justify-between gap-ds-12"><Link to={backTo} className="text-label2-medium text-text-brand-strong">첨삭 결과물 목록으로</Link><p className="text-label2-medium text-text-neutral-muted">마지막 저장본 · 읽기 전용</p></div>
+    <div className="flex flex-wrap items-center justify-between gap-ds-12">
+      <Link to={backTo} className="flex w-fit items-center gap-ds-8 rounded-[4px] text-label2-medium text-ds-gray-500 hover:text-text-neutral-default focus-visible:text-text-neutral-default focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-border-brand-focus">
+        <span aria-hidden="true" className="size-ds-16 shrink-0 -scale-x-100 bg-current mask-center mask-no-repeat" style={{ maskImage: `url("${backIcon}")` }} />
+        첨삭 결과물 목록으로
+      </Link>
+      <p className="text-label2-medium text-text-neutral-muted">마지막 저장본 · 읽기 전용</p>
+    </div>
     {isLoading ? <p role="status" className="text-body1-medium text-text-neutral-subtle">저장된 결과물을 불러오는 중이에요.</p> : error || !review ? <div><p role="alert" className="mb-ds-12 text-body2-regular text-text-accent-red">{error || '결과물을 찾을 수 없어요.'}</p><ActionButton variant="secondary" onClick={reload}>다시 불러오기</ActionButton></div> : page && <>
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_400px] gap-ds-24 max-lg:grid-cols-1">
         <div className="flex h-[652px] min-w-0">

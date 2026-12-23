@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { createStudentMemo, deleteStudentMemo } from '../../../apis/studentReports'
 import editIcon from '../../../assets/students/edit.svg'
 import addIcon from '../../../assets/students/add.svg'
-import SuccessModal from '../../../components/common/SuccessModal'
+import NoticeModal from '../../../components/common/NoticeModal'
 import ActionButton from '../../../components/common/ActionButton'
 import Modal from '../../../components/common/Modal'
 import StudentFormModal from '../components/StudentFormModal'
@@ -120,6 +120,6 @@ export default function StudentInfoPage() {
       }}>
       <p>삭제한 메모는 복원할 수 없어요.</p>
     </DeleteConfirmationModal>}
-    {notice && <SuccessModal title={notice} onClose={() => setNotice('')} />}
+    {notice && <NoticeModal title={notice} onClose={() => setNotice('')} />}
   </>
 }
