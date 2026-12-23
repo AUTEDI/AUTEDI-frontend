@@ -171,3 +171,39 @@
   --line-height-32: clamp(28px, 2.2222vw, 38.4px);
   --line-height-42: clamp(36.75px, 2.9167vw, 50.4px);
 }
+
+/*
+ * 휴대폰 전용 화면(QR 업로드): 시안이 393px 폭 기준이라 1440px 기준 비율을 쓰지 않고 토큰 원래 값을 그대로 쓴다.
+ * 의미 토큰(--spacing-* 등)이 :root에서 계산되므로 화면 안쪽이 아니라 :root에서 되돌려야 한다.
+ */
+:root:has([data-mobile-page]) {
+  --unit-4: 4px;
+  --unit-8: 8px;
+  --unit-10: 10px;
+  --unit-12: 12px;
+  --unit-16: 16px;
+  --unit-20: 20px;
+  --unit-24: 24px;
+  --unit-32: 32px;
+  --unit-36: 36px;
+  --unit-40: 40px;
+  --unit-48: 48px;
+  --unit-60: 60px;
+  --unit-72: 72px;
+  --unit-200: 200px;
+  --font-size-12: 12px;
+  --font-size-14: 14px;
+  --font-size-16: 16px;
+  --font-size-20: 20px;
+  --font-size-24: 24px;
+  --font-size-32: 32px;
+  --line-height-16: 16px;
+  --line-height-18: 18px;
+  --line-height-20: 20px;
+  --line-height-22: 22px;
+  --line-height-24: 24px;
+  --line-height-26: 26px;
+  --line-height-28: 28px;
+  --line-height-32: 32px;
+  --line-height-42: 42px;
+}
