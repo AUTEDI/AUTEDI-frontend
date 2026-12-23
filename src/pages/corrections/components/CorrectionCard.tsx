@@ -1,8 +1,7 @@
-import { useEffect, useRef } from 'react'
 import type { Correction } from '../../../apis/review'
 import arrowIcon from '../../../assets/design-system/tool-arrow.svg'
-import ActionButton from '../../../components/common/ActionButton'
 import { areaOf } from './correctionAreas'
+import FeedbackCard from './FeedbackCard'
 
 /** 카드 윗줄: 영역 아이콘, → 추천 문장, 영역 이름. 삭제된 항목 카드도 같이 쓴다. */
 export function CorrectionSummary({ correction, srSuffix = '' }: { correction: Correction; srSuffix?: string }) {
@@ -45,67 +44,51 @@ export type CorrectionCardProps = {
   busy: boolean
   onToggle: () => void
   onDelete: () => void
-  onConfirm: () => void
-  /** 최종 저장한 학습지면 삭제·확인 버튼을 숨긴다. */
+  /** 최종 저장한 학습지면 더보기(삭제) 버튼을 숨긴다. */
   readOnly?: boolean
 }
 
-/** AI 첨삭 카드. 누르면 원문·추천 문장·수정 이유와 삭제·확인 버튼이 펼쳐진다. */
-export default function CorrectionCard({ correction, expanded, dimmed, busy, onToggle, onDelete, onConfirm, readOnly = false }: CorrectionCardProps) {
-  const cardRef = useRef<HTMLElement>(null)
-  // 사진에서 표시를 눌러 펼쳐져도 카드가 보이도록 목록을 스크롤한다.
-  useEffect(() => {
-    if (expanded) cardRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-  }, [expanded])
+/** AI 첨삭 카드. 누르면 원문·추천 문장·수정 이유가 펼쳐지고, ⋮에서 삭제한다. */
+export default function CorrectionCard({ correction, expanded, dimmed, busy, onToggle, onDelete, readOnly = false }: CorrectionCardProps) {
+  const area = areaOf(correction.area)
   const isCorrection = correction.feedbackType === 'CORRECTION'
+  const [width, height] = area.size
 
   return (
-    <article
-      ref={cardRef}
-      className={`flex flex-col gap-ds-20 rounded-ds-medium border border-solid border-border-neutral-default bg-background-neutral-default px-ds-16 pt-ds-12 pb-ds-16 ${
-        dimmed ? 'opacity-60' : ''
-      } ${expanded ? '' : 'transition-colors hover:bg-background-neutral-weak'}`}
+    <FeedbackCard
+      tone={isCorrection ? 'correction' : 'suggestion'}
+      icon={{ src: area.icons[isCorrection ? 0 : 1], width, height }}
+      title={correction.content || correction.originalText}
+      subtitle={area.label}
+      srSuffix={isCorrection ? ' 오류 수정' : ' 개선 제안'}
+      menuLabel={`${area.label} AI 첨삭`}
+      expanded={expanded}
+      dimmed={dimmed}
+      busy={busy}
+      onToggle={onToggle}
+      onDelete={onDelete}
+      readOnly={readOnly}
     >
-      <button type="button" aria-expanded={expanded} onClick={onToggle} className="flex w-full items-center gap-ds-16 text-left">
-        <CorrectionSummary correction={correction} srSuffix={correction.isApplied ? ', 확인함' : ''} />
-      </button>
-
-      {expanded && (
-        <>
-          <div className="flex flex-col gap-ds-16">
-            <div className="flex flex-col gap-ds-4 rounded-ds-medium border border-solid border-border-neutral-default px-ds-16 py-ds-12">
-              <p className="text-label3-semibold text-text-neutral-subtle">원문</p>
-              <p className="text-body1-regular text-ds-gray-600">{correction.originalText}</p>
-            </div>
-            <div
-              className={`flex flex-col gap-ds-8 rounded-ds-medium border border-solid px-ds-16 py-ds-12 ${
-                isCorrection ? 'border-text-accent-red' : 'border-text-brand-strong'
-              }`}
-            >
-              <div>
-                {/* 보완 안내(GUIDANCE)는 원문을 바꾸는 문장이 아니라 덧붙일 내용을 알려준다. */}
-                <p className="text-label3-semibold text-text-neutral-subtle">{correction.action === 'GUIDANCE' ? '보완 안내' : '추천 문장'}</p>
-                <p className="text-body1-medium text-text-neutral-default">{correction.content}</p>
-              </div>
-              {correction.explanation && (
-                <p className={`text-label3-medium ${isCorrection ? 'text-text-accent-red' : 'text-text-brand-strong'}`}>
-                  ※ {correction.explanation}
-                </p>
-              )}
-            </div>
+      <div className="flex flex-col gap-ds-16">
+        <div className="flex flex-col gap-ds-4 rounded-ds-medium border border-solid border-border-neutral-default bg-background-neutral-weak px-ds-16 py-ds-12">
+          <p className="text-label3-semibold text-text-neutral-muted">원문</p>
+          <p className="text-body1-regular text-ds-gray-600">{correction.originalText}</p>
+        </div>
+        <div
+          className={`flex flex-col gap-ds-8 rounded-ds-medium border border-solid px-ds-16 py-ds-12 ${
+            isCorrection ? 'border-text-accent-red bg-background-accent-red-weak' : 'border-text-brand-strong bg-background-brand-weak'
+          }`}
+        >
+          <div>
+            {/* 보완 안내(GUIDANCE)는 원문을 바꾸는 문장이 아니라 덧붙일 내용을 알려준다. */}
+            <p className="text-label3-semibold text-text-neutral-muted">{correction.action === 'GUIDANCE' ? '보완 안내' : '추천 문장'}</p>
+            <p className="text-body1-medium text-text-neutral-default">{correction.content}</p>
           </div>
-          {!readOnly && (
-            <div className="flex justify-end gap-ds-8">
-              <ActionButton size="sm" variant="secondary" disabled={busy} onClick={onDelete}>
-                삭제
-              </ActionButton>
-              <ActionButton size="sm" variant="neutral" disabled={busy} onClick={onConfirm}>
-                확인
-              </ActionButton>
-            </div>
+          {correction.explanation && (
+            <p className={`text-label3-medium ${isCorrection ? 'text-text-accent-red' : 'text-text-brand-strong'}`}>※ {correction.explanation}</p>
           )}
-        </>
-      )}
-    </article>
+        </div>
+      </div>
+    </FeedbackCard>
   )
 }
