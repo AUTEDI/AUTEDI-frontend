@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { ApiError } from '../../apis/client'
 import { getQrStatus, issueQrToken, linkQr, scanQr, type QrLogin } from '../../apis/qr'
-import { createWorksheet, replaceWorksheetFile } from '../../apis/worksheets'
-import ActionButton from '../../components/common/ActionButton'
 import { useAuthStore } from '../../stores/useAuthStore'
-import { PHOTO_TYPES, photoError } from '../../utils/photo'
+import MobileHeader from './components/MobileHeader'
+import PhotoUpload from './components/PhotoUpload'
 
 type Ended = { kind: 'ended'; title: string; message: string }
 type Screen =
@@ -117,128 +116,34 @@ function QrLogin({ qrToken }: { qrToken: string }) {
   }, [qrToken])
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center bg-background-neutral-default px-ds-24 py-ds-48 font-sans">
-      <div className="flex w-full max-w-[400px] flex-col items-center gap-ds-32 text-center">
-        <p className="font-brand text-[22px] font-extrabold text-text-brand-strong">AUTEDI</p>
-        {screen.kind === 'connecting' && <Message title="노트북과 연결하고 있어요" body="잠시만 기다려 주세요." />}
-        {screen.kind === 'waiting' && <Message title="로그인하고 있어요" body="노트북 화면을 열어 둔 채로 잠시만 기다려 주세요." />}
-        {screen.kind === 'upload' && (
-          <PhotoUpload
-            worksheetId={screen.worksheetId}
-            onDone={() => setScreen({ kind: 'done' })}
-            onEnded={(error) => setScreen(toEnded(error))}
-          />
-        )}
-        {screen.kind === 'done' && <Message title="사진을 올렸어요" body="노트북에서 사진을 확인하고 첨삭을 시작해 주세요." />}
-        {screen.kind === 'ended' && <Message title={screen.title} body={screen.message} />}
-      </div>
-    </main>
-  )
-}
-
-function Message({ title, body, children }: { title: string; body: string; children?: ReactNode }) {
-  return (
-    <div role="status" className="flex flex-col items-center gap-ds-8">
-      <h1 className="text-h3 text-text-neutral-default">{title}</h1>
-      <p className="text-body2-regular text-text-neutral-muted">{body}</p>
-      {children}
+    // data-mobile-page: 이 화면이 떠 있는 동안 간격·글자 토큰을 피그마 모바일 시안의 원래 px로 쓴다(index.css).
+    <div data-mobile-page className="mx-auto flex h-dvh w-full max-w-[480px] flex-col bg-background-neutral-default pb-ds-20 font-sans">
+      {screen.kind === 'upload' ? (
+        <PhotoUpload
+          worksheetId={screen.worksheetId}
+          onDone={() => setScreen({ kind: 'done' })}
+          onEnded={(error) => setScreen(toEnded(error))}
+        />
+      ) : (
+        <>
+          <MobileHeader />
+          <main className="flex min-h-0 flex-1 flex-col items-center justify-center px-ds-40 pb-[84px]">
+            {screen.kind === 'connecting' && <Message title="노트북과 연결하고 있어요" body="잠시만 기다려 주세요." />}
+            {screen.kind === 'waiting' && <Message title="로그인하고 있어요" body="노트북 화면을 열어 둔 채로 잠시만 기다려 주세요." />}
+            {screen.kind === 'done' && <Message title="사진을 올렸어요" body="노트북에서 사진을 확인하고 첨삭을 시작해 주세요." />}
+            {screen.kind === 'ended' && <Message title={screen.title} body={screen.message} />}
+          </main>
+        </>
+      )}
     </div>
   )
 }
 
-function PhotoUpload({
-  worksheetId,
-  onDone,
-  onEnded,
-}: {
-  worksheetId: number | null
-  onDone: () => void
-  onEnded: (error: unknown) => void
-}) {
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [file, setFile] = useState<File | null>(null)
-  const [previewUrl, setPreviewUrl] = useState('')
-  const [error, setError] = useState('')
-  // 올린 비율(0~1). null이면 올리는 중이 아니다.
-  const [progress, setProgress] = useState<number | null>(null)
-  const uploading = progress !== null
-
-  useEffect(() => () => URL.revokeObjectURL(previewUrl), [previewUrl])
-
-  function choose(next: File | undefined) {
-    if (!next) return
-    const problem = photoError(next)
-    setError(problem ?? '')
-    if (problem) return
-    setFile(next)
-    setPreviewUrl(URL.createObjectURL(next))
-  }
-
-  async function upload() {
-    if (!file || uploading) return
-    setProgress(0)
-    setError('')
-    try {
-      // 첫 사진용 QR이면 새 학습지를 만들고, 사진 교체용 QR이면 그 학습지의 사진을 바꾼다.
-      if (worksheetId === null) await createWorksheet([file], undefined, setProgress)
-      else await replaceWorksheetFile(worksheetId, file, setProgress)
-      onDone()
-    } catch (uploadError) {
-      // QR을 다 썼거나(QR_006) 세션이 정리됐으면(QR_002) 새 QR이 필요하다. 나머지는 같은 QR로 다시 올릴 수 있다.
-      const code = uploadError instanceof ApiError ? uploadError.code : undefined
-      if (code === 'QR_006' || code === 'QR_002') onEnded(uploadError)
-      else setError(uploadError instanceof Error ? uploadError.message : '사진을 올리지 못했어요. 다시 시도해 주세요.')
-      setProgress(null)
-    }
-  }
-
+function Message({ title, body }: { title: string; body: string }) {
   return (
-    <>
-      <Message title="학습지 사진을 올려 주세요" body="사진 한 장을 찍거나 앨범에서 골라 주세요.">
-        {error && (
-          <p role="alert" className="text-body2-regular text-text-accent-red">
-            {error}
-          </p>
-        )}
-      </Message>
-      {previewUrl && (
-        <img src={previewUrl} alt="올릴 학습지 사진" className="max-h-[50dvh] w-full rounded-ds-medium object-contain" />
-      )}
-      {/* capture를 주지 않아 휴대폰이 카메라 촬영과 앨범 선택을 함께 보여준다. */}
-      <input
-        ref={inputRef}
-        type="file"
-        accept={PHOTO_TYPES.join(',')}
-        hidden
-        onChange={(event) => {
-          choose(event.target.files?.[0])
-          event.target.value = ''
-        }}
-      />
-      {progress !== null && (
-        <div
-          role="progressbar"
-          aria-label="사진 올리는 중"
-          aria-valuenow={Math.round(progress * 100)}
-          className="h-ds-8 w-full overflow-hidden rounded-ds-full bg-icon-brand-muted"
-        >
-          <div className="h-full rounded-ds-full bg-icon-brand-strong transition-[width]" style={{ width: `${progress * 100}%` }} />
-        </div>
-      )}
-      {file ? (
-        <div className="flex w-full gap-ds-8">
-          <ActionButton size="lg" variant="secondary" className="flex-1" disabled={uploading} onClick={() => inputRef.current?.click()}>
-            다시 고르기
-          </ActionButton>
-          <ActionButton size="lg" className="flex-1" disabled={uploading} onClick={upload}>
-            {progress !== null ? `올리는 중... ${Math.round(progress * 100)}%` : '올리기'}
-          </ActionButton>
-        </div>
-      ) : (
-        <ActionButton size="lg" className="w-full" onClick={() => inputRef.current?.click()}>
-          사진 찍기 또는 고르기
-        </ActionButton>
-      )}
-    </>
+    <div role="status" className="flex flex-col items-center gap-ds-4 text-center break-keep">
+      <h1 className="text-h3 text-text-neutral-default">{title}</h1>
+      <p className="text-body2-regular text-text-neutral-muted">{body}</p>
+    </div>
   )
 }
