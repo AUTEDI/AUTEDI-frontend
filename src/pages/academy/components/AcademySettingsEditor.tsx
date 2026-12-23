@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import ActionButton from '../../../components/common/ActionButton'
-import AccountSavedModal from '../../../components/account/AccountSavedModal'
+import SuccessModal from '../../../components/common/SuccessModal'
 import type { AcademySettings } from '../../../types/academy'
 import type { DraftClass } from '../academyDraft'
 import useAcademyEditor from '../useAcademyEditor'
@@ -73,6 +73,6 @@ export default function AcademySettingsEditor({ initial }: { initial: AcademySet
       form.edit(previous => ({ ...previous, classes: previous.classes.filter(item => item.key !== deleting.key) }))
       setDeleting(null)
     }} />}
-    {form.completed && <AccountSavedModal title="학원 설정이 완료되었어요" onClose={goHome} />}
+    {form.completed && <SuccessModal title="학원 설정이 완료되었어요" description="메인 화면으로 이동할게요" onClose={goHome} />}
   </>
 }

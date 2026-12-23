@@ -4,9 +4,9 @@ import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, XAxis, YA
 import nextIcon from '../../../assets/students/detail-next.svg'
 import ActionButton from '../../../components/common/ActionButton'
 import Select from '../../../components/common/Select'
-import { studentGrowthQuery } from '../../../queries/queries'
+import { studentMonthlyGrowthQuery } from '../../../queries/queries'
 import useApiQuery from '../../../queries/useApiQuery'
-import { growthAreas, growthChange, growthComparisonMonths, growthMonthAverages, monthLabel, shiftGrowthMonth } from './growthChart'
+import { growthAreas, monthLabel, monthlyErrorUnit, shiftGrowthMonth } from './growthChart'
 
 const monthSeries = [
   { key: 'previous', fill: 'var(--color-gray-300)', labelColor: 'var(--text-neutral-default)' },
@@ -23,24 +23,30 @@ function changeLabel(change: number | null) {
 
 export default function GrowthComparison({ studentId }: { studentId: string }) {
   const [selectedMonth, setSelectedMonth] = useState('')
-  const { data: report, error, isLoading, isRefreshing, reload } = useApiQuery(studentGrowthQuery(studentId, 'ALL'))
-  const averages = growthMonthAverages(report?.points ?? [])
-  const { options: months, defaultMonth } = growthComparisonMonths(averages)
-  const currentMonth = months.includes(selectedMonth) ? selectedMonth : defaultMonth
-  const previousMonth = shiftGrowthMonth(currentMonth, -1)
-  const previous = averages.get(previousMonth)
-  const current = averages.get(currentMonth)
-  const comparison = growthAreas
-    .filter(({ area }) => area !== 'GRAMMAR_MECHANICS' || report?.series.some(item => item.area === area) || previous?.has(area) || current?.has(area))
-    .map(({ area, label }) => {
-      const previousAverage = previous?.get(area) ?? null
-      const currentAverage = current?.get(area) ?? null
-      return { area, label, previous: previousAverage, current: currentAverage, change: growthChange(previousAverage, currentAverage) }
-    })
+  const history = useApiQuery(studentMonthlyGrowthQuery(studentId, { months: 6 }))
+  const months = [...(history.data?.months ?? [])].reverse()
+  const defaultMonth = months.find(month => month.areas.some(area => area.errorsPer100Sentences !== null))?.month ?? months[0]?.month
+  const currentMonth = months.some(month => month.month === selectedMonth) ? selectedMonth : defaultMonth
+  const previousMonth = currentMonth && shiftGrowthMonth(currentMonth, -1)
+  const report = useApiQuery({
+    ...studentMonthlyGrowthQuery(studentId, { baseMonth: previousMonth ?? '', compareMonth: currentMonth ?? '' }),
+    enabled: Boolean(currentMonth),
+  })
+  const isLoading = history.isLoading || Boolean(currentMonth && report.isLoading)
+  const error = history.error ?? report.error
+  const reload = history.error ? history.reload : report.reload
+  const comparison = growthAreas.flatMap(({ area, label }) => {
+    const metric = report.data?.comparison.find(item => item.area === area)
+    return metric ? [{
+      area, label, previous: metric.baseRate, current: metric.compareRate,
+      change: metric.status === 'AVAILABLE' ? metric.changePercent : null,
+    }] : []
+  })
+  const partialMonth = report.data?.months.some(month => month.month === currentMonth && month.isPartialMonth)
   const hasValues = comparison.some(item => item.previous !== null || item.current !== null)
 
   return (
-    <section aria-label="월별 성장 비교" aria-busy={isLoading || isRefreshing} className="flex min-h-[507px] min-w-0 flex-col gap-ds-12 rounded-ds-large border border-border-neutral-weak bg-background-neutral-default p-ds-24">
+    <section aria-label="월별 성장 비교" aria-busy={isLoading} className="flex min-h-[507px] min-w-0 flex-col gap-ds-12 rounded-ds-large border border-border-neutral-weak bg-background-neutral-default p-ds-24">
       <div className="flex items-center justify-between gap-ds-8">
         <h2 className="text-h3 text-text-neutral-default">PROGRESS TRACKER</h2>
         <Link to="?view=chart" className="flex shrink-0 items-center gap-ds-4 rounded-ds-small text-body2-medium text-ds-gray-400 hover:text-ds-gray-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-border-brand-focus">
@@ -49,8 +55,9 @@ export default function GrowthComparison({ studentId }: { studentId: string }) {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-ds-8">
         <h3 className="text-label1-semibold text-text-neutral-default">지난달 vs 이번 달 영역별 평균 오류</h3>
-        <Select label="종료 월" variant="filter" disabled={!report} value={currentMonth} onValueChange={setSelectedMonth} options={months.map(month => ({ value: month, label: `종료 월: ${monthLabel(month)}` }))} />
+        <Select label="종료 월" variant="filter" disabled={!months.length} value={currentMonth ?? ''} placeholder="종료 월" onValueChange={setSelectedMonth} options={months.map(({ month }) => ({ value: month, label: `종료 월: ${monthLabel(month)}` }))} />
       </div>
+      {previousMonth && currentMonth && <>
       <div className="flex flex-wrap items-center gap-ds-8 text-label2-medium text-text-neutral-default">
         <span className="text-label2-semibold">비교 기간</span>
         <span className="rounded-ds-small bg-background-neutral-weak px-ds-12 py-ds-4">{monthLabel(previousMonth)}</span>
@@ -60,10 +67,11 @@ export default function GrowthComparison({ studentId }: { studentId: string }) {
       </div>
       <div className="flex flex-wrap gap-x-ds-24 gap-y-ds-4 text-label2-medium">
         <span className="flex items-center gap-ds-8 text-text-neutral-default"><span aria-hidden="true" className="size-ds-12 rounded-[4px] bg-ds-gray-300" />{Number(previousMonth.slice(5))}월 · 지난달</span>
-        <span className="flex items-center gap-ds-8 text-text-brand-strong"><span aria-hidden="true" className="size-ds-12 rounded-[4px] bg-action-primary" />{Number(currentMonth.slice(5))}월 · 이번 달</span>
+        <span className="flex items-center gap-ds-8 text-text-brand-strong"><span aria-hidden="true" className="size-ds-12 rounded-[4px] bg-action-primary" />{Number(currentMonth.slice(5))}월 · 이번 달{partialMonth && ' (진행 중)'}</span>
       </div>
-      <p className="text-label2-medium text-text-neutral-default">100단어당 평균 오류 수</p>
-      {isLoading || isRefreshing ? (
+      </>}
+      <p className="text-label2-medium text-text-neutral-default">{monthlyErrorUnit}</p>
+      {isLoading ? (
         <p role="status" className="m-auto text-body2-regular text-text-neutral-subtle">성장 기록을 불러오는 중이에요.</p>
       ) : error ? (
         <div className="m-auto flex flex-col items-center gap-ds-12">
@@ -71,7 +79,7 @@ export default function GrowthComparison({ studentId }: { studentId: string }) {
           <ActionButton variant="secondary" onClick={reload}>다시 불러오기</ActionButton>
         </div>
       ) : !hasValues ? (
-        <p role="status" className="m-auto text-center text-body2-regular text-text-neutral-subtle">{report?.dataStatus === 'EMPTY' ? '아직 완료된 첨삭 기록이 없어요.' : '선택한 두 달에 집계할 수 있는 첨삭 기록이 없어요.'}</p>
+        <p role="status" className="m-auto text-center text-body2-regular text-text-neutral-subtle">{report.data?.months.every(month => month.completedWorksheetCount === 0) ? '아직 완료된 첨삭 기록이 없어요.' : '선택한 두 달에 집계할 수 있는 첨삭 기록이 없어요.'}</p>
       ) : (
         <div className="min-w-0 overflow-x-auto">
           <div style={{ minWidth: comparison.length * 88 + 36 }}>

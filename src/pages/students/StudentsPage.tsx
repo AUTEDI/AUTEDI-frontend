@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import SuccessModal from '../../components/common/SuccessModal'
 import ActionButton from '../../components/common/ActionButton'
 import type { Student } from '../../types/student'
 import StudentCard from './components/StudentCard'
@@ -32,11 +33,6 @@ export default function StudentsPage() {
     setNotice(`${student.name} 학생을 등록했어요.`)
   }
 
-  function changeFilters(next: StudentFilters) {
-    setNotice('')
-    setFilters(next)
-  }
-
   return (
     <div className="flex min-h-full min-w-0 flex-col gap-ds-40 bg-background-neutral-default pt-ds-40 pr-[calc(120px+var(--spacing-48))] pb-ds-48 pl-ds-48 max-xl:pr-ds-48 max-sm:px-ds-24">
       <header className="flex items-center gap-ds-12">
@@ -50,17 +46,16 @@ export default function StudentsPage() {
         searchInput={searchInput}
         onSearchInputChange={value => {
           setSearchInput(value)
-          if (!value) changeFilters({ ...filters, query: '' })
+          if (!value) setFilters({ ...filters, query: '' })
         }}
-        onSearch={() => changeFilters({ ...filters, query: searchInput })}
+        onSearch={() => setFilters({ ...filters, query: searchInput })}
         filters={filters}
-        onFiltersChange={changeFilters}
+        onFiltersChange={setFilters}
         gradeOptions={gradeOptions}
         classOptions={classOptions}
-        onRegister={() => { setNotice(''); setRegisterOpen(true) }}
+        onRegister={() => setRegisterOpen(true)}
       />
       {optionsError && <div className="flex flex-wrap items-center gap-ds-12"><p role="alert" className="text-label2-medium text-text-accent-red">{optionsError}</p><ActionButton variant="secondary" onClick={reloadOptions}>학년·반 다시 불러오기</ActionButton></div>}
-      {notice && <p role="status" className="text-label2-medium text-text-brand-strong">{notice}</p>}
       <section aria-label="학생 조회 결과" aria-busy={isLoading || isRefreshing || isLoadingMore}>
         {isLoading ? (
           <p role="status" className="py-ds-48 text-center text-body2-regular text-text-neutral-subtle">학생 목록을 불러오는 중이에요.</p>
@@ -92,6 +87,7 @@ export default function StudentsPage() {
         onClose={() => setRegisterOpen(false)} onCreate={registered}
         onUseExisting={student => navigate(`/students/${student.id}`)}
       />}
+      {notice && <SuccessModal title={notice} onClose={() => setNotice('')} />}
     </div>
   )
 }

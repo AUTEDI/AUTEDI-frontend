@@ -23,7 +23,7 @@ import chevronIcon from '../../assets/design-system/icon-chevron-down.svg'
 import { ApiError } from '../../apis/client'
 import { invalidateWorksheetQueries } from '../../queries/invalidate'
 import ActionButton from '../../components/common/ActionButton'
-import CompleteModal from './components/CompleteModal'
+import SuccessModal from '../../components/common/SuccessModal'
 import CorrectionCard from './components/CorrectionCard'
 import CorrectionLayout from './components/CorrectionLayout'
 import { SIDE_PANEL_WIDTH_CLASS, WORKSPACE_HEIGHT_CLASS } from './components/correctionSizes'
@@ -759,12 +759,15 @@ export default function CorrectionReviewPage() {
               </p>
             )}
             {readOnly ? (
-              <div className="flex items-center justify-end gap-ds-8">
-                <p className="text-body2-regular text-text-neutral-muted">최종 저장된 첨삭이에요.</p>
-                <ActionButton size="md" variant="secondary" onClick={savePdf} disabled={waitingPdf}>
-                  PDF 저장
-                </ActionButton>
-              </div>
+              <>
+                {pdf.status === 'error' && !waitingPdf && <p role="alert" className="text-right text-body2-regular text-text-accent-red">{pdf.message}</p>}
+                <div className="flex items-center justify-end gap-ds-8">
+                  <p className="text-body2-regular text-text-neutral-muted">최종 저장된 첨삭이에요.</p>
+                  <ActionButton size="md" variant="secondary" onClick={savePdf} disabled={waitingPdf}>
+                    {waitingPdf ? 'PDF 만드는 중…' : 'PDF 저장'}
+                  </ActionButton>
+                </div>
+              </>
             ) : (
               <div className="flex items-center justify-end gap-ds-8">
                 {draftSaved && (
@@ -785,17 +788,11 @@ export default function CorrectionReviewPage() {
         </aside>
       </div>
 
-      <CompleteModal
-        open={completeOpen}
-        title={meta.title || review.fileName}
-          student={meta.studentName}
+      {completeOpen && <SuccessModal
+        title="첨삭이 완성됐어요!"
+        description={`${meta.studentName ? `${meta.studentName} 학생의 ` : ''}‘${meta.title || review.fileName || '학습지'}’`}
         onClose={() => setCompleteOpen(false)}
-        onStartNew={() => navigate('/corrections')}
-        onGoHome={() => navigate('/main')}
-        onSavePdf={savePdf}
-        savingPdf={waitingPdf}
-        pdfError={pdf.status === 'error' && !waitingPdf ? pdf.message : ''}
-      />
+      />}
 
       {/* PDF용: 화면 밖에 페이지마다 선택·도구 없이 첨삭 표시만 그린 학습지. 화면에 보이는 것과 같은 그리기 코드를 쓴다. */}
       {pdf.status === 'building' && (

@@ -1,7 +1,7 @@
 import { studentDirectoryQuery } from '../pages/corrections/components/studentDirectory'
 import { useAuthStore } from '../stores/useAuthStore'
 import { queryClient } from './queryClient'
-import { academySettingsQuery, PAGE_SIZE, recentWorksheetsQuery, studentGrowthQuery, studentInsightsQuery, studentListQuery, studentProfileQuery, teacherListQuery, teacherProfileQuery, teacherWorksheetsQuery, worksheetHistoryQuery } from './queries'
+import { academySettingsQuery, PAGE_SIZE, recentWorksheetsQuery, studentMonthlyGrowthQuery, studentInsightsQuery, studentListQuery, studentProfileQuery, teacherListQuery, teacherProfileQuery, teacherWorksheetsQuery, worksheetHistoryQuery } from './queries'
 
 /*
  * 화면에 들어가기 전에 미리 받아 두는 함수들. 이미 캐시가 있고 신선하면 요청하지 않는다.
@@ -32,7 +32,7 @@ export function prefetchTeachers() {
  */
 export function prefetchStudent(studentId: string) {
   void queryClient.prefetchQuery(studentProfileQuery(studentId))
-  void queryClient.prefetchQuery(studentGrowthQuery(studentId, '3M'))
+  void queryClient.prefetchQuery(studentMonthlyGrowthQuery(studentId, { months: 6 }))
   void queryClient.prefetchQuery(studentInsightsQuery(studentId))
 }
 
