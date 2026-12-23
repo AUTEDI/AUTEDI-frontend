@@ -36,8 +36,8 @@ function StudentDetailContent({ studentId }: { studentId: string }) {
       ) : <>
         {/* 이전에 받은 정보는 보여주되, 새로 받기에 실패했으면 알려 준다. */}
         {error && <div className="flex flex-wrap items-center gap-ds-12"><p role="alert" className="text-body2-regular text-text-accent-red">{error}</p><ActionButton variant="secondary" onClick={reload}>다시 불러오기</ActionButton></div>}
-        <header>
-          <div className="flex items-center gap-ds-12 py-ds-20">
+        <header className="flex flex-col gap-[20px]">
+          <div className="flex items-center gap-ds-12">
             <span aria-hidden="true" className="flex size-ds-36 shrink-0 items-center justify-center rounded-ds-full bg-ds-blue-100 text-body1-medium text-icon-brand-strong">{Array.from(student.name)[0]}</span>
             <h1 className="min-w-0 break-words text-h1 text-text-neutral-default">{student.name} 학생</h1>
           </div>

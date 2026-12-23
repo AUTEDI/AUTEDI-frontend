@@ -24,12 +24,14 @@ import { ApiError } from '../../apis/client'
 import { invalidateWorksheetQueries } from '../../queries/invalidate'
 import ActionButton from '../../components/common/ActionButton'
 import SuccessModal from '../../components/common/SuccessModal'
+import WorksheetPdfFooter from '../../components/correction/WorksheetPdfFooter'
 import CorrectionCard from './components/CorrectionCard'
 import CorrectionLayout from './components/CorrectionLayout'
 import { SIDE_PANEL_WIDTH_CLASS, WORKSPACE_HEIGHT_CLASS } from './components/correctionSizes'
 import DeletedCorrectionsPanel from './components/DeletedCorrectionsPanel'
 import type { CommentKind, CommentTool } from './components/commentTools'
 import ManualCommentPanel from './components/ManualCommentPanel'
+import PdfWorksheetPages from './components/PdfWorksheetPages'
 import ReviewCanvas, { type NotePosition } from './components/ReviewCanvas'
 import { loadWorksheetMeta } from '../../utils/worksheetMeta'
 import { buildPdf, downloadPdf, preloadPdfLibraries } from './exportPdf'
@@ -759,15 +761,7 @@ export default function CorrectionReviewPage() {
               </p>
             )}
             {readOnly ? (
-              <>
-                {pdf.status === 'error' && !waitingPdf && <p role="alert" className="text-right text-body2-regular text-text-accent-red">{pdf.message}</p>}
-                <div className="flex items-center justify-end gap-ds-8">
-                  <p className="text-body2-regular text-text-neutral-muted">최종 저장된 첨삭이에요.</p>
-                  <ActionButton size="md" variant="secondary" onClick={savePdf} disabled={waitingPdf}>
-                    {waitingPdf ? 'PDF 만드는 중…' : 'PDF 저장'}
-                  </ActionButton>
-                </div>
-              </>
+              <WorksheetPdfFooter saving={waitingPdf} error={pdf.status === 'error' ? pdf.message : ''} onSave={savePdf} />
             ) : (
               <div className="flex items-center justify-end gap-ds-8">
                 {draftSaved && (
@@ -794,39 +788,9 @@ export default function CorrectionReviewPage() {
         onClose={() => setCompleteOpen(false)}
       />}
 
-      {/* PDF용: 화면 밖에 페이지마다 선택·도구 없이 첨삭 표시만 그린 학습지. 화면에 보이는 것과 같은 그리기 코드를 쓴다. */}
       {pdf.status === 'building' && (
-        <div ref={exportRef} aria-hidden="true" className="pointer-events-none fixed top-0 -left-[10000px] w-[1000px]">
-          {review.pages.map((item) => (
-            <div key={item.id} className="flex h-[1300px]">
-              <ReviewCanvas
-                title={meta.title || review.fileName}
-          student={meta.studentName}
-                pages={review.pages}
-                imageUrls={imageUrls}
-                imageErrors={{}}
-                onRetryImage={() => {}}
-                pageId={item.id}
-                onPageChange={() => {}}
-                corrections={review.corrections}
-                selectedId={null}
-                onSelect={() => {}}
-                onMoveCorrection={() => {}}
-                comments={review.comments}
-                selectedCommentId={null}
-                onSelectComment={() => {}}
-                onMoveComment={() => {}}
-                tool={null}
-                onToolChange={() => {}}
-                kind={kind}
-                draft={null}
-                onDraw={() => {}}
-                notePositions={notePositions}
-                onNoteMove={() => {}}
-              />
-            </div>
-          ))}
-        </div>
+        <PdfWorksheetPages ref={exportRef} review={review} title={meta.title || review.fileName} student={meta.studentName}
+          imageUrls={imageUrls} notePositions={notePositions} />
       )}
     </CorrectionLayout>
   )

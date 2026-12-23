@@ -1,11 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import type { Review } from '../../apis/review'
 import ActionButton from '../common/ActionButton'
+import PdfWorksheetPages from '../../pages/corrections/components/PdfWorksheetPages'
 import ReviewCanvas from '../../pages/corrections/components/ReviewCanvas'
+import { buildPdf, downloadPdf } from '../../pages/corrections/exportPdf'
 import { loadPageImage } from '../../pages/corrections/pageImages'
 import { savedReviewQuery } from '../../queries/queries'
 import useApiQuery from '../../queries/useApiQuery'
 import SavedFeedbackPanel, { type SavedFeedbackSelection, type SavedFeedbackTab } from './SavedFeedbackPanel'
+import WorksheetPdfFooter from './WorksheetPdfFooter'
 
 export default function SavedWorksheetView({ studentId, studentName = '학생', worksheetId, backTo }: { studentId?: string; studentName?: string; worksheetId: number; backTo: string }) {
   const { data: review, error, isLoading, reload } = useApiQuery(savedReviewQuery(worksheetId, studentId))
@@ -14,8 +18,54 @@ export default function SavedWorksheetView({ studentId, studentName = '학생', 
   const [retry, setRetry] = useState(0)
   const [tab, setTab] = useState<SavedFeedbackTab>('ai')
   const [selection, setSelection] = useState<SavedFeedbackSelection>(null)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
+  const [exportPages, setExportPages] = useState<{ review: Review; imageUrls: Record<number, string> } | null>(null)
+  const exportRef = useRef<HTMLDivElement>(null)
+  const exportController = useRef<AbortController | null>(null)
   const page = review?.pages.find(page => page.id === selectedPage) ?? review?.pages[0]
   const pageCount = review?.pages.length ?? 0
+  const canExport = review?.saveStatus === 'COMPLETED' && pageCount > 0
+
+  useEffect(() => () => exportController.current?.abort(), [])
+
+  async function savePdf() {
+    const root = exportRef.current
+    if (!canExport || !review || !root || exportController.current) return
+    const controller = new AbortController()
+    const { signal } = controller
+    exportController.current = controller
+    setExporting(true)
+    setExportError('')
+    const urls = new Set<string>()
+    signal.addEventListener('abort', () => {
+      urls.forEach(url => URL.revokeObjectURL(url))
+    }, { once: true })
+
+    try {
+      const images = await Promise.all(review.pages.map(async item => {
+        const url = await loadPageImage(worksheetId, item, pageCount)
+        if (signal.aborted) URL.revokeObjectURL(url)
+        signal.throwIfAborted()
+        urls.add(url)
+        return [item.id, url] as const
+      }))
+      setExportPages({ review, imageUrls: Object.fromEntries(images) })
+      const pdf = await buildPdf(root, pageCount, signal)
+      signal.throwIfAborted()
+      downloadPdf(pdf, review.title || review.fileName)
+    } catch (error) {
+      if (!signal.aborted) setExportError(error instanceof Error ? error.message : 'PDF를 만들지 못했어요. 다시 시도해 주세요.')
+    } finally {
+      const wasCancelled = signal.aborted
+      controller.abort()
+      exportController.current = null
+      if (!wasCancelled) {
+        setExportPages(null)
+        setExporting(false)
+      }
+    }
+  }
 
   function selectFeedback(type: SavedFeedbackTab, id: number) {
     const pageId = type === 'ai'
@@ -45,8 +95,11 @@ export default function SavedWorksheetView({ studentId, studentName = '학생', 
         <div className="flex h-[652px] min-w-0">
           <ReviewCanvas readOnly title={review.title} student={studentName} pages={review.pages} imageUrls={image.pageId === page.id && image.url ? { [page.id]: image.url } : {}} imageErrors={image.pageId === page.id && image.error ? { [page.id]: image.error } : {}} onRetryImage={() => setRetry(value => value + 1)} pageId={page.id} onPageChange={setSelectedPage} corrections={review.corrections} selectedId={selection?.type === 'ai' ? selection.id : null} onSelect={id => selectFeedback('ai', id)} onMoveCorrection={() => {}} comments={review.comments} selectedCommentId={selection?.type === 'manual' ? selection.id : null} onSelectComment={id => selectFeedback('manual', id)} onMoveComment={() => {}} tool={null} onToolChange={() => {}} kind="RED" draft={null} onDraw={() => {}} notePositions={{}} onNoteMove={() => {}} />
         </div>
-        <SavedFeedbackPanel review={review} tab={tab} onTabChange={next => { setTab(next); setSelection(null) }} selection={selection} onSelect={selectFeedback} />
+        <SavedFeedbackPanel review={review} tab={tab} onTabChange={next => { setTab(next); setSelection(null) }} selection={selection} onSelect={selectFeedback}
+          footer={canExport && <WorksheetPdfFooter saving={exporting} error={exportError} onSave={() => void savePdf()} />} />
       </div>
+      {canExport && <PdfWorksheetPages ref={exportRef} review={exportPages?.review ?? review} title={exportPages?.review.title ?? review.title}
+        student={studentName} imageUrls={exportPages?.imageUrls ?? null} />}
     </>}
   </section>
 }
