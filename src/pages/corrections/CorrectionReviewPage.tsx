@@ -312,6 +312,7 @@ export default function CorrectionReviewPage() {
     setSelectedCommentId(opening ? comment.id : null)
     if (opening) {
       setTab('manual')
+      setSelectedId(null)
       setPageId(comment.pageId)
     }
   }
@@ -338,6 +339,7 @@ export default function CorrectionReviewPage() {
     if (nextKind) setKind(nextKind)
     if (!next) return
     setTab('manual')
+    setSelectedId(null)
     setDraft((prev) => prev && { ...prev, tool: next })
   }
 
@@ -569,6 +571,8 @@ export default function CorrectionReviewPage() {
             if (correction) {
               setTab('ai')
               setShowDeleted(false)
+              // 사진에서 AI 첨삭 표시를 눌러 AI 탭으로 넘어갈 때도 수기 첨삭 선택을 푼다.
+              setSelectedCommentId(null)
               select(correction)
             }
           }}
@@ -620,10 +624,17 @@ export default function CorrectionReviewPage() {
                   analytics.manual('tab_selected', { source: 'tabs', tab, next_tab: item, tool, kind })
                   setTab(item)
                   setShowDeleted(false)
-                  // AI 첨삭 탭으로 가면 표시 도구를 끈다.
-                  if (item === 'ai') setTool(null)
-                  // 수기 첨삭 탭을 열면 기본 도구(밑줄)를 켜서 바로 끌어 고를 수 있게 한다.
-                  else if (!tool) setTool('UNDERLINE')
+                  // AI 첨삭 탭으로 가면 표시 도구를 끄고, 골라 둔 수기 첨삭 선택도 푼다(사진 위 다른 표시가 연하게 남지 않게).
+                  if (item === 'ai') {
+                    setTool(null)
+                    setSelectedCommentId(null)
+                  }
+                  else {
+                    // 수기 첨삭 탭으로 가면 펼쳐 둔 AI 첨삭 카드를 접는다.
+                    setSelectedId(null)
+                    // 수기 첨삭 탭을 열면 기본 도구(밑줄)를 켜서 바로 끌어 고를 수 있게 한다.
+                    if (!tool) setTool('UNDERLINE')
+                  }
                 }}
                 className={`h-ds-48 flex-1 border-solid ${
                   tab === item ? 'border-b-2 border-border-neutral-strong text-label2-semibold text-text-neutral-default' : 'border-b border-border-neutral-disabled text-label2-medium text-text-neutral-muted hover:text-text-neutral-default'
