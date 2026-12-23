@@ -11,7 +11,6 @@ import {
   restoreCorrection,
   resumeWorksheet,
   saveDraft,
-  setCorrectionApplied,
   type Correction,
   type Region,
   type Review,
@@ -278,17 +277,6 @@ export default function CorrectionReviewPage() {
       setBusyId(null)
     }
   }
-
-  // 확인: 학생 리포트에 반영하고 카드를 접는다. 디자인에 반영 취소가 없어 이미 확인한 카드는 접기만 한다.
-  const confirm = (correction: Correction) =>
-    run(
-      correction,
-      async () => {
-        if (!correction.isApplied) replace(await setCorrectionApplied(worksheetId, correction, true))
-        setSelectedId(null)
-      },
-      '첨삭을 반영하지 못했어요.',
-    )
 
   // 지운 첨삭은 삭제된 항목 화면에서 복원할 수 있다.
   const remove = (correction: Correction) =>
@@ -742,7 +730,6 @@ export default function CorrectionReviewPage() {
                         busy={busyId === correction.id}
                         onToggle={() => select(correction)}
                         onDelete={() => remove(correction)}
-                        onConfirm={() => confirm(correction)}
                         readOnly={readOnly}
                       />
                     </li>
