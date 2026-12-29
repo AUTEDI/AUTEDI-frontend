@@ -160,6 +160,7 @@
   --font-size-16: clamp(14px, 1.1111vw, 19.2px);
   --font-size-20: clamp(17.5px, 1.3889vw, 24px);
   --font-size-24: clamp(21px, 1.6667vw, 28.8px);
+  --font-size-28: clamp(24.5px, 1.9444vw, 33.6px);
   --font-size-32: clamp(28px, 2.2222vw, 38.4px);
   --line-height-16: clamp(16px, 1.1111vw, 19.2px);
   --line-height-18: clamp(16px, 1.25vw, 21.6px);

@@ -4,7 +4,7 @@
 
 .ds-h1 {
   font-family: var(--font-family);
-  font-size: var(--font-size-32);
+  font-size: var(--font-size-28);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-42);
   letter-spacing: var(--letter-spacing-tighter);
