@@ -254,6 +254,16 @@ export default function CorrectionUploadPage() {
       return []
     })
   }
+  /** 생성 화면을 닫고 사진을 올린 화면으로 돌아간다. 올린 사진은 그대로 둔다. */
+  const leaveGeneration = () => {
+    confirmAbortRef.current?.abort()
+    setGenerating(null)
+    // 그만둔 학습지는 서버에서 생성이 계속되거나 끝난 상태라 제목·설정을 바꾸거나 다시 생성할 수 없다(WORKSHEET_002, GENERATION_001·002).
+    // 그래서 그 학습지는 버리고, 다시 확인하면 같은 사진으로 새 학습지를 만든다. 휴대폰 사진도 그 학습지 대신 파일로 다시 올린다.
+    // shortcut: 서버 생성 작업은 멈추지 않고, 버린 학습지는 서버에 미저장으로 남는다, 생성 취소 API가 생기면 그걸 불러 같은 학습지를 다시 쓴다.
+    uploadRef.current = null
+    setPages((prev) => prev.map((page) => ({ ...page, worksheetId: undefined })))
+  }
   const reviewing = pages.length > 0
 
   return (
@@ -268,14 +278,14 @@ export default function CorrectionUploadPage() {
             // shortcut: 생성 작업을 멈추는 API가 없어 화면만 2단계로 돌아가고 서버 작업은 계속된다, 취소 API가 생기면 함께 부른다.
             onCancel={() => {
               analytics.record('Correction Generation Cancelled', { scope: 'screen' })
-              confirmAbortRef.current?.abort()
-              setGenerating(null)
-              // 취소한 학습지는 서버에서 생성이 계속되거나 끝난 상태라 제목·설정을 바꾸거나 다시 생성할 수 없다(WORKSHEET_002, GENERATION_001·002).
-              // 그래서 그 학습지는 버리고, 다시 확인하면 같은 사진으로 새 학습지를 만든다. 휴대폰 사진도 그 학습지 대신 파일로 다시 올린다.
-              // shortcut: 서버 생성 작업은 멈추지 않고, 버린 학습지는 서버에 미저장으로 남는다, 생성 취소 API가 생기면 그걸 불러 같은 학습지를 다시 쓴다.
-              uploadRef.current = null
-              setPages((prev) => prev.map((page) => ({ ...page, worksheetId: undefined })))
+              leaveGeneration()
             }}
+            onFailedCancel={() => {
+              analytics.record('Correction Generation Cancelled', { scope: 'screen' })
+              leaveGeneration()
+              clearPages()
+            }}
+            onFailedRetry={leaveGeneration}
             onStatusChange={(status, stage) => analytics.record('Correction Generation Status Changed', { status, stage })}
             onSucceeded={(worksheetId) => navigate(`/corrections/review/${worksheetId}`, { state: { correctionFlowId: analytics.id } })}
           />
@@ -299,7 +309,7 @@ export default function CorrectionUploadPage() {
             onQrUploadClick={() => setQrOpen(true)}
           />
         ) : reviewing ? (
-          <FilePreviewPanel className="min-w-px flex-1" pages={pages} onAddFiles={addFiles} onRemove={removePage} onClear={clearPages} />
+          <FilePreviewPanel className="min-w-px flex-1" pages={pages} onAddFiles={addFiles} onQrUploadClick={() => setQrOpen(true)} onRemove={removePage} onClear={clearPages} />
         ) : (
           <FileDropzone className="min-w-px flex-1" onFilesSelected={addFiles} onQrUploadClick={() => setQrOpen(true)} />
         )}
