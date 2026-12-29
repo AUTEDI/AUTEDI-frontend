@@ -29,9 +29,10 @@ import { SIDE_PANEL_WIDTH_CLASS, WORKSPACE_HEIGHT_CLASS } from './components/cor
 import DeletedCorrectionsPanel from './components/DeletedCorrectionsPanel'
 import type { CommentKind, CommentTool } from './components/commentTools'
 import ManualCommentPanel from './components/ManualCommentPanel'
+import PdfReloadNotice from './components/PdfReloadNotice'
 import ReviewCanvas, { type NotePosition } from './components/ReviewCanvas'
 import { loadWorksheetMeta } from '../../utils/worksheetMeta'
-import { buildPdf, downloadPdf, preloadPdfLibraries } from './exportPdf'
+import { buildPdf, downloadPdf, PdfLibraryLoadError, preloadPdfLibraries } from './exportPdf'
 import { loadPageImage } from './pageImages'
 import { trackEvent } from '../../analytics/client'
 import { createCorrectionFlow, flowIdFromState } from '../../analytics/correctionFlow'
@@ -91,7 +92,7 @@ export default function CorrectionReviewPage() {
   const [completeOpen, setCompleteOpen] = useState(false)
   // PDF는 첨삭 완료를 누르는 순간 만들기 시작한다(첨삭이 확정되는 시점이라 내용이 낡지 않는다).
   // 만드는 동안(building) 화면 밖에 페이지별 학습지를 그려 두고 이미지로 뜬다.
-  const [pdf, setPdf] = useState<{ status: 'idle' | 'building' } | { status: 'ready'; blob: Blob } | { status: 'error'; message: string }>({
+  const [pdf, setPdf] = useState<{ status: 'idle' | 'building' } | { status: 'ready'; blob: Blob } | { status: 'error'; message: string; needsReload: boolean }>({
     status: 'idle',
   })
   // 다 만들기 전에 PDF 저장하기를 눌렀으면, 다 만들어지는 대로 바로 내려받는다.
@@ -435,7 +436,9 @@ export default function CorrectionReviewPage() {
         if (wantPdfRef.current) downloadPdf(blob, meta.title || review.fileName)
       })
       .catch((error: unknown) => {
-        if (active) setPdf({ status: 'error', message: errorMessage(error, 'PDF를 만들지 못했어요. 다시 시도해 주세요.') })
+        if (!active) return
+        const message = errorMessage(error, 'PDF를 만들지 못했어요. 다시 시도해 주세요.')
+        setPdf({ status: 'error', message, needsReload: error instanceof PdfLibraryLoadError })
       })
       .finally(() => {
         if (!active) return
@@ -550,6 +553,7 @@ export default function CorrectionReviewPage() {
   }
   // 최종 저장한 학습지는 보기만 한다(서버가 모든 수정을 409로 막는다).
   const readOnly = review.saveStatus === 'COMPLETED'
+  const pdfError = pdf.status === 'error' && !waitingPdf ? pdf : null
 
 
   return (
@@ -756,6 +760,16 @@ export default function CorrectionReviewPage() {
                 {saveError}
               </p>
             )}
+            {/* 완료 모달을 닫았거나 완료된 학습지를 다시 열었을 때는 여기서 PDF 실패를 알린다. */}
+            {readOnly && !completeOpen && pdfError && (
+              pdfError.needsReload ? (
+                <PdfReloadNotice className="items-end text-right" />
+              ) : (
+                <p role="alert" className="text-right text-body2-regular text-text-accent-red">
+                  {pdfError.message}
+                </p>
+              )
+            )}
             {readOnly ? (
               <div className="flex items-center justify-end gap-ds-8">
                 <p className="text-body2-regular text-text-neutral-muted">최종 저장된 첨삭이에요.</p>
@@ -792,7 +806,8 @@ export default function CorrectionReviewPage() {
         onGoHome={() => navigate('/main')}
         onSavePdf={savePdf}
         savingPdf={waitingPdf}
-        pdfError={pdf.status === 'error' && !waitingPdf ? pdf.message : ''}
+        pdfError={pdfError?.message ?? ''}
+        pdfNeedsReload={pdfError?.needsReload ?? false}
       />
 
       {/* PDF용: 화면 밖에 페이지마다 선택·도구 없이 첨삭 표시만 그린 학습지. 화면에 보이는 것과 같은 그리기 코드를 쓴다. */}

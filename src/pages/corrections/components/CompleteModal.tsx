@@ -1,6 +1,7 @@
 import completedIcon from '../../../assets/design-system/icon-completed.svg'
 import ActionButton from '../../../components/common/ActionButton'
 import Modal from '../../../components/common/Modal'
+import PdfReloadNotice from './PdfReloadNotice'
 
 export type CompleteModalProps = {
   open: boolean
@@ -15,10 +16,12 @@ export type CompleteModalProps = {
   savingPdf: boolean
   /** PDF를 만들지 못했을 때 안내 문구 */
   pdfError: string
+  /** 새로고침해야 풀리는 실패면 안내 문구 대신 새로고침 안내와 버튼을 보여준다. */
+  pdfNeedsReload: boolean
 }
 
 /** 첨삭 완료 버튼을 누르면 뜨는 안내. PDF는 가운데 밑줄 링크로 저장한다. */
-export default function CompleteModal({ open, title, student, onClose, onStartNew, onGoHome, onSavePdf, savingPdf, pdfError }: CompleteModalProps) {
+export default function CompleteModal({ open, title, student, onClose, onStartNew, onGoHome, onSavePdf, savingPdf, pdfError, pdfNeedsReload }: CompleteModalProps) {
   return (
     <Modal open={open} onClose={onClose} labelledBy="complete-title" variant="confirmation">
       <div className="flex flex-col items-center gap-ds-24 px-ds-48">
@@ -40,7 +43,8 @@ export default function CompleteModal({ open, title, student, onClose, onStartNe
           >
             {savingPdf ? 'PDF 만드는 중...' : 'PDF 저장하기'}
           </button>
-          {pdfError && (
+          {pdfNeedsReload && <PdfReloadNotice className="items-center" />}
+          {pdfError && !pdfNeedsReload && (
             <p role="alert" className="text-body2-regular text-text-accent-red">
               {pdfError}
             </p>
