@@ -16,7 +16,7 @@ export default function RecentCorrections({ items, isLoading, error, onReload }:
   return (
     <section aria-labelledby="recent-corrections-heading" className="flex flex-col gap-ds-24">
       <div className="flex items-center justify-between gap-ds-16">
-        <h2 id="recent-corrections-heading" className="text-h3 text-text-neutral-muted">최근 첨삭 이력</h2>
+        <h2 id="recent-corrections-heading" className="text-h3 text-text-neutral-default">최근 첨삭 이력</h2>
         <Link
           to="/correction-history"
           onMouseEnter={prefetchHistory}
