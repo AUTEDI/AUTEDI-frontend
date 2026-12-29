@@ -64,7 +64,7 @@ export default function StudentSearchField({ label, value, onValueChange, error 
       <label htmlFor={id} className="sr-only">{label}</label>
       <div
         className={`flex h-ds-40 items-center gap-ds-8 rounded-ds-small border border-solid bg-background-neutral-default px-ds-12 ${
-          error ? 'border-border-accent-error' : 'border-border-neutral-default focus-within:border-border-neutral-disabled'
+          error ? 'border-border-accent-error' : 'border-border-neutral-default focus-within:border-border-neutral-disabled not-focus-within:hover:border-border-brand-default'
         }`}
       >
         <input
