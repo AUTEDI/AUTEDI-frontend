@@ -117,7 +117,7 @@ function QrLogin({ qrToken }: { qrToken: string }) {
 
   return (
     // data-mobile-page: 이 화면이 떠 있는 동안 간격·글자 토큰을 피그마 모바일 시안의 원래 px로 쓴다(index.css).
-    <div data-mobile-page className="mx-auto flex h-dvh w-full max-w-[480px] flex-col bg-background-neutral-default pb-ds-20 font-sans">
+    <div data-mobile-page className="mx-auto flex h-dvh w-full max-w-[480px] flex-col bg-background-neutral-default font-sans">
       {screen.kind === 'upload' ? (
         <PhotoUpload
           worksheetId={screen.worksheetId}
@@ -127,7 +127,7 @@ function QrLogin({ qrToken }: { qrToken: string }) {
       ) : (
         <>
           <MobileHeader />
-          <main className="flex min-h-0 flex-1 flex-col items-center justify-center px-ds-40 pb-[84px]">
+          <main className="flex min-h-0 flex-1 flex-col items-center justify-center px-ds-40 pb-[104px]">
             {screen.kind === 'connecting' && <Message title="노트북과 연결하고 있어요" body="잠시만 기다려 주세요." />}
             {screen.kind === 'waiting' && <Message title="로그인하고 있어요" body="노트북 화면을 열어 둔 채로 잠시만 기다려 주세요." />}
             {screen.kind === 'done' && <Message title="사진을 올렸어요" body="노트북에서 사진을 확인하고 첨삭을 시작해 주세요." />}
