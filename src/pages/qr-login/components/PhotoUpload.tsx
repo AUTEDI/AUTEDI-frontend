@@ -199,16 +199,19 @@ export default function PhotoUpload({ worksheetId, onDone, onEnded }: PhotoUploa
           </div>
         </main>
       ) : (
-        <main className="flex min-h-0 flex-1 flex-col items-center justify-center px-ds-40 pb-[84px] text-center">
-          <img src={uploadIcon} alt="" width={48} height={48} />
-          <h1 className="mt-ds-24 text-h3 text-text-neutral-default">사진을 올려주세요</h1>
-          <p className="mt-ds-4 text-body2-regular text-text-neutral-muted">학습지를 촬영하거나 사진을 선택하세요.</p>
-          {error && <div className="mt-ds-8">{errorMessage}</div>}
-          <div className="relative mt-ds-40 w-full max-w-[280px]">
+        <main className="flex min-h-0 flex-1 flex-col items-center px-ds-40 pb-ds-48 text-center">
+          {/* 안내는 남은 높이의 가운데, 버튼은 화면 아래에 둔다. */}
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
+            <img src={uploadIcon} alt="" width={48} height={48} />
+            <h1 className="mt-ds-32 text-h3 text-text-neutral-default">사진을 올려주세요</h1>
+            <p className="mt-ds-8 text-body2-regular text-text-neutral-muted">학습지를 촬영하거나 사진을 선택하세요.</p>
+            {error && <div className="mt-ds-8">{errorMessage}</div>}
+          </div>
+          <div className="relative w-full max-w-[280px] shrink-0">
             <ActionButton size="lg" className="h-[44px]! w-full" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
               사진 업로드하기
             </ActionButton>
-            {menu('bottom-[36px] left-1/2 -translate-x-1/2')}
+            {menu('bottom-[38px] left-1/2 -translate-x-1/2')}
           </div>
         </main>
       )}
