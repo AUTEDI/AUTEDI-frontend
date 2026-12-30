@@ -11,7 +11,6 @@ import {
   restoreCorrection,
   resumeWorksheet,
   saveDraft,
-  setCorrectionApplied,
   type Correction,
   type Region,
   type Review,
@@ -34,7 +33,7 @@ import ManualCommentPanel from './components/ManualCommentPanel'
 import PdfWorksheetPages from './components/PdfWorksheetPages'
 import ReviewCanvas, { type NotePosition } from './components/ReviewCanvas'
 import { loadWorksheetMeta } from '../../utils/worksheetMeta'
-import { buildPdf, downloadPdf, preloadPdfLibraries } from './exportPdf'
+import { buildPdf, downloadPdf, PdfLibraryLoadError, preloadPdfLibraries } from './exportPdf'
 import { loadPageImage } from './pageImages'
 import { trackEvent } from '../../analytics/client'
 import { createCorrectionFlow, flowIdFromState } from '../../analytics/correctionFlow'
@@ -94,7 +93,7 @@ export default function CorrectionReviewPage() {
   const [completeOpen, setCompleteOpen] = useState(false)
   // PDF는 첨삭 완료를 누르는 순간 만들기 시작한다(첨삭이 확정되는 시점이라 내용이 낡지 않는다).
   // 만드는 동안(building) 화면 밖에 페이지별 학습지를 그려 두고 이미지로 뜬다.
-  const [pdf, setPdf] = useState<{ status: 'idle' | 'building' } | { status: 'ready'; blob: Blob } | { status: 'error'; message: string }>({
+  const [pdf, setPdf] = useState<{ status: 'idle' | 'building' } | { status: 'ready'; blob: Blob } | { status: 'error'; message: string; needsReload: boolean }>({
     status: 'idle',
   })
   // 다 만들기 전에 PDF 저장하기를 눌렀으면, 다 만들어지는 대로 바로 내려받는다.
@@ -281,17 +280,6 @@ export default function CorrectionReviewPage() {
     }
   }
 
-  // 확인: 학생 리포트에 반영하고 카드를 접는다. 디자인에 반영 취소가 없어 이미 확인한 카드는 접기만 한다.
-  const confirm = (correction: Correction) =>
-    run(
-      correction,
-      async () => {
-        if (!correction.isApplied) replace(await setCorrectionApplied(worksheetId, correction, true))
-        setSelectedId(null)
-      },
-      '첨삭을 반영하지 못했어요.',
-    )
-
   // 지운 첨삭은 삭제된 항목 화면에서 복원할 수 있다.
   const remove = (correction: Correction) =>
     run(
@@ -326,6 +314,7 @@ export default function CorrectionReviewPage() {
     setSelectedCommentId(opening ? comment.id : null)
     if (opening) {
       setTab('manual')
+      setSelectedId(null)
       setPageId(comment.pageId)
     }
   }
@@ -352,6 +341,7 @@ export default function CorrectionReviewPage() {
     if (nextKind) setKind(nextKind)
     if (!next) return
     setTab('manual')
+    setSelectedId(null)
     setDraft((prev) => prev && { ...prev, tool: next })
   }
 
@@ -447,7 +437,9 @@ export default function CorrectionReviewPage() {
         if (wantPdfRef.current) downloadPdf(blob, meta.title || review.fileName)
       })
       .catch((error: unknown) => {
-        if (active) setPdf({ status: 'error', message: errorMessage(error, 'PDF를 만들지 못했어요. 다시 시도해 주세요.') })
+        if (!active) return
+        const message = errorMessage(error, 'PDF를 만들지 못했어요. 다시 시도해 주세요.')
+        setPdf({ status: 'error', message, needsReload: error instanceof PdfLibraryLoadError })
       })
       .finally(() => {
         if (!active) return
@@ -562,6 +554,7 @@ export default function CorrectionReviewPage() {
   }
   // 최종 저장한 학습지는 보기만 한다(서버가 모든 수정을 409로 막는다).
   const readOnly = review.saveStatus === 'COMPLETED'
+  const pdfError = pdf.status === 'error' && !waitingPdf ? pdf : null
 
 
   return (
@@ -583,6 +576,8 @@ export default function CorrectionReviewPage() {
             if (correction) {
               setTab('ai')
               setShowDeleted(false)
+              // 사진에서 AI 첨삭 표시를 눌러 AI 탭으로 넘어갈 때도 수기 첨삭 선택을 푼다.
+              setSelectedCommentId(null)
               select(correction)
             }
           }}
@@ -634,10 +629,17 @@ export default function CorrectionReviewPage() {
                   analytics.manual('tab_selected', { source: 'tabs', tab, next_tab: item, tool, kind })
                   setTab(item)
                   setShowDeleted(false)
-                  // AI 첨삭 탭으로 가면 표시 도구를 끈다.
-                  if (item === 'ai') setTool(null)
-                  // 수기 첨삭 탭을 열면 기본 도구(밑줄)를 켜서 바로 끌어 고를 수 있게 한다.
-                  else if (!tool) setTool('UNDERLINE')
+                  // AI 첨삭 탭으로 가면 표시 도구를 끄고, 골라 둔 수기 첨삭 선택도 푼다(사진 위 다른 표시가 연하게 남지 않게).
+                  if (item === 'ai') {
+                    setTool(null)
+                    setSelectedCommentId(null)
+                  }
+                  else {
+                    // 수기 첨삭 탭으로 가면 펼쳐 둔 AI 첨삭 카드를 접는다.
+                    setSelectedId(null)
+                    // 수기 첨삭 탭을 열면 기본 도구(밑줄)를 켜서 바로 끌어 고를 수 있게 한다.
+                    if (!tool) setTool('UNDERLINE')
+                  }
                 }}
                 className={`h-ds-48 flex-1 border-solid ${
                   tab === item ? 'border-b-2 border-border-neutral-strong text-label2-semibold text-text-neutral-default' : 'border-b border-border-neutral-disabled text-label2-medium text-text-neutral-muted hover:text-text-neutral-default'
@@ -744,7 +746,6 @@ export default function CorrectionReviewPage() {
                         busy={busyId === correction.id}
                         onToggle={() => select(correction)}
                         onDelete={() => remove(correction)}
-                        onConfirm={() => confirm(correction)}
                         readOnly={readOnly}
                       />
                     </li>
@@ -761,7 +762,7 @@ export default function CorrectionReviewPage() {
               </p>
             )}
             {readOnly ? (
-              <WorksheetPdfFooter saving={waitingPdf} error={pdf.status === 'error' ? pdf.message : ''} onSave={savePdf} />
+              <WorksheetPdfFooter saving={waitingPdf} error={pdfError?.message ?? ''} needsReload={pdfError?.needsReload} onSave={savePdf} />
             ) : (
               <div className="flex items-center justify-end gap-ds-8">
                 {draftSaved && (

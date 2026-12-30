@@ -5,7 +5,7 @@ import backIcon from '../../assets/students/back.svg'
 import ActionButton from '../common/ActionButton'
 import PdfWorksheetPages from '../../pages/corrections/components/PdfWorksheetPages'
 import ReviewCanvas from '../../pages/corrections/components/ReviewCanvas'
-import { buildPdf, downloadPdf } from '../../pages/corrections/exportPdf'
+import { buildPdf, downloadPdf, PdfLibraryLoadError } from '../../pages/corrections/exportPdf'
 import { loadPageImage } from '../../pages/corrections/pageImages'
 import { savedReviewQuery } from '../../queries/queries'
 import useApiQuery from '../../queries/useApiQuery'
@@ -20,7 +20,7 @@ export default function SavedWorksheetView({ studentId, studentName = '학생', 
   const [tab, setTab] = useState<SavedFeedbackTab>('ai')
   const [selection, setSelection] = useState<SavedFeedbackSelection>(null)
   const [exporting, setExporting] = useState(false)
-  const [exportError, setExportError] = useState('')
+  const [exportError, setExportError] = useState<{ message: string; needsReload: boolean } | null>(null)
   const [exportPages, setExportPages] = useState<{ review: Review; imageUrls: Record<number, string> } | null>(null)
   const exportRef = useRef<HTMLDivElement>(null)
   const exportController = useRef<AbortController | null>(null)
@@ -37,7 +37,7 @@ export default function SavedWorksheetView({ studentId, studentName = '학생', 
     const { signal } = controller
     exportController.current = controller
     setExporting(true)
-    setExportError('')
+    setExportError(null)
     const urls = new Set<string>()
     signal.addEventListener('abort', () => {
       urls.forEach(url => URL.revokeObjectURL(url))
@@ -56,7 +56,12 @@ export default function SavedWorksheetView({ studentId, studentName = '학생', 
       signal.throwIfAborted()
       downloadPdf(pdf, review.title || review.fileName)
     } catch (error) {
-      if (!signal.aborted) setExportError(error instanceof Error ? error.message : 'PDF를 만들지 못했어요. 다시 시도해 주세요.')
+      if (!signal.aborted) {
+        setExportError({
+          message: error instanceof Error ? error.message : 'PDF를 만들지 못했어요. 다시 시도해 주세요.',
+          needsReload: error instanceof PdfLibraryLoadError,
+        })
+      }
     } finally {
       const wasCancelled = signal.aborted
       controller.abort()
@@ -103,7 +108,7 @@ export default function SavedWorksheetView({ studentId, studentName = '학생', 
           <ReviewCanvas readOnly title={review.title} student={studentName} pages={review.pages} imageUrls={image.pageId === page.id && image.url ? { [page.id]: image.url } : {}} imageErrors={image.pageId === page.id && image.error ? { [page.id]: image.error } : {}} onRetryImage={() => setRetry(value => value + 1)} pageId={page.id} onPageChange={setSelectedPage} corrections={review.corrections} selectedId={selection?.type === 'ai' ? selection.id : null} onSelect={id => selectFeedback('ai', id)} onMoveCorrection={() => {}} comments={review.comments} selectedCommentId={selection?.type === 'manual' ? selection.id : null} onSelectComment={id => selectFeedback('manual', id)} onMoveComment={() => {}} tool={null} onToolChange={() => {}} kind="RED" draft={null} onDraw={() => {}} notePositions={{}} onNoteMove={() => {}} />
         </div>
         <SavedFeedbackPanel review={review} tab={tab} onTabChange={next => { setTab(next); setSelection(null) }} selection={selection} onSelect={selectFeedback}
-          footer={canExport && <WorksheetPdfFooter saving={exporting} error={exportError} onSave={() => void savePdf()} />} />
+          footer={canExport && <WorksheetPdfFooter saving={exporting} error={exportError?.message ?? ''} needsReload={exportError?.needsReload} onSave={() => void savePdf()} />} />
       </div>
       {canExport && <PdfWorksheetPages ref={exportRef} review={exportPages?.review ?? review} title={exportPages?.review.title ?? review.title}
         student={studentName} imageUrls={exportPages?.imageUrls ?? null} />}

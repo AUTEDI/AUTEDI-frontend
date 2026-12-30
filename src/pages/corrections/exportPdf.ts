@@ -6,6 +6,12 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 // PDF 라이브러리는 PDF가 필요할 때만 받는다. 같은 import는 한 번만 받으므로 미리 불러 둘 수 있다.
 const loadLibraries = () => Promise.all([import('html-to-image'), import('jspdf')])
 
+/**
+ * PDF 라이브러리 파일을 받지 못했을 때의 에러. 화면을 열어 둔 사이 새로 배포돼 파일 이름이 바뀌었거나 인터넷이 끊기면 난다.
+ * 브라우저의 영어 에러 대신 새로고침을 안내하려고 구분한다.
+ */
+export class PdfLibraryLoadError extends Error {}
+
 /** 검토 화면에 들어올 때 PDF 라이브러리를 미리 받아 둔다(실패해도 PDF를 만들 때 다시 받는다). */
 export function preloadPdfLibraries() {
   loadLibraries().catch(() => {})
@@ -58,7 +64,9 @@ async function capturePage(toCanvas: ToCanvas, photo: HTMLElement) {
 
 /** root 안에 페이지별로 그려 둔 학습지(첨삭 표시 포함)를 이미지로 떠서 A4 PDF 파일로 만든다. */
 export async function buildPdf(root: HTMLElement, pageCount: number, signal?: AbortSignal): Promise<Blob> {
-  const [{ toCanvas }, { jsPDF }] = await loadLibraries()
+  const [{ toCanvas }, { jsPDF }] = await loadLibraries().catch((cause: unknown) => {
+    throw new PdfLibraryLoadError('PDF 저장에 필요한 파일을 불러오지 못했어요.', { cause })
+  })
   const photos = await waitForPhotos(root, pageCount, signal)
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
   const pageWidth = pdf.internal.pageSize.getWidth()

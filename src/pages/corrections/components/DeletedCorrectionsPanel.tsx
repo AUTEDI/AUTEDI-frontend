@@ -53,7 +53,7 @@ export default function DeletedCorrectionsPanel({ corrections, loadError, action
               <div className="flex w-full items-center gap-ds-16">
                 <CorrectionSummary correction={correction} />
               </div>
-              <div className="flex flex-col gap-ds-4 rounded-ds-medium border border-solid border-border-neutral-weak bg-background-neutral-weak px-ds-16 py-ds-12">
+              <div className="flex flex-col rounded-ds-medium border border-solid border-border-neutral-weak bg-background-neutral-weak px-ds-16 py-ds-12">
                 <p className="text-label3-semibold text-text-neutral-subtle">원문</p>
                 <p className="text-body1-regular text-ds-gray-600">{correction.originalText}</p>
               </div>

@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react'
 import type { TeacherComment } from '../../../apis/review'
-import chevronIcon from '../../../assets/design-system/icon-chevron-down.svg'
 import correctionIcon from '../../../assets/design-system/icon-correction.svg'
 import suggestionIcon from '../../../assets/design-system/icon-suggestion.svg'
 import ActionButton from '../../../components/common/ActionButton'
 import Select from '../../../components/common/Select'
+import ManualCommentCard from './ManualCommentCard'
 import { COMMENT_KINDS, COMMENT_TOOLS, toneOf, type CommentKind, type CommentTool } from './commentTools'
 
 const MAX_LENGTH = 200
@@ -187,33 +187,17 @@ export default function ManualCommentPanel({
             {comments.map((comment) => {
               const selected = comment.id === selectedCommentId
               return (
-                <li key={comment.id} ref={selected ? selectedRef : undefined} className="flex flex-col gap-ds-12 rounded-ds-medium border border-solid border-border-neutral-default bg-background-neutral-default px-ds-16 py-ds-12">
-                  <button type="button" aria-expanded={selected} onClick={() => onSelectComment(comment.id)} className="flex w-full items-center justify-between gap-ds-12 rounded-ds-small text-left hover:opacity-70">
-                    <span className="flex min-w-px items-center gap-ds-12">
-                      <span className={`flex shrink-0 items-center gap-ds-4 rounded-ds-small border border-solid border-current px-ds-8 py-ds-4 text-label2-semibold ${toneOf(comment.color)}`}>
-                        <span className="flex size-ds-16 items-center justify-center">
-                          {comment.color === 'RED' ? (
-                            <img src={correctionIcon} alt="" width={13.2} height={12} />
-                          ) : (
-                            <img src={suggestionIcon} alt="" width={16} height={16} />
-                          )}
-                        </span>
-                        {comment.color === 'RED' ? '오류' : '개선'}
-                      </span>
-                      <span className={`text-body1-medium text-text-neutral-default ${selected ? 'break-words' : 'truncate'}`}>{comment.content}</span>
-                    </span>
-                    <span aria-hidden="true" className="flex size-ds-16 shrink-0 items-center justify-center">
-                      <img src={chevronIcon} alt="" width={11.75} height={6.5} className={selected ? '' : '-rotate-90'} />
-                    </span>
-                  </button>
-                  {selected && !readOnly && (
-                    <div className="flex justify-end">
-                      {/* shortcut: 저장된 수기 첨삭의 내용 고치기(PATCH)는 아직 없다, 편집 UI 디자인이 나오면 updateComment를 붙인다. */}
-                      <ActionButton size="sm" variant="secondary" disabled={busy} onClick={() => onDeleteComment(comment)}>
-                        삭제
-                      </ActionButton>
-                    </div>
-                  )}
+                <li key={comment.id} ref={selected ? selectedRef : undefined}>
+                  <ManualCommentCard
+                    comment={comment}
+                    expanded={selected}
+                    dimmed={selectedCommentId !== null && !selected}
+                    busy={busy}
+                    onToggle={() => onSelectComment(comment.id)}
+                    // shortcut: 저장된 수기 첨삭의 내용 고치기(PATCH)는 아직 없다, 편집 UI 디자인이 나오면 updateComment를 붙인다.
+                    onDelete={() => onDeleteComment(comment)}
+                    readOnly={readOnly}
+                  />
                 </li>
               )
             })}

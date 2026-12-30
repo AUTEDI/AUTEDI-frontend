@@ -3,6 +3,7 @@ import closeSelectedIcon from '../../../assets/design-system/thumbnail-close-sel
 import closeIcon from '../../../assets/design-system/thumbnail-close.svg'
 import ActionButton from '../../../components/common/ActionButton'
 import Modal from '../../../components/common/Modal'
+import FileSourceMenu from './FileSourceMenu'
 import PhotoViewer from './PhotoViewer'
 
 export type PreviewPage = { id: string; name: string; url: string }
@@ -10,6 +11,8 @@ export type PreviewPage = { id: string; name: string; url: string }
 export type FilePreviewPanelProps = {
   pages: readonly PreviewPage[]
   onAddFiles: (files: File[]) => void
+  /** 파일 추가에서 모바일을 고르면 부른다(QR 창을 연다). */
+  onQrUploadClick: () => void
   onRemove: (id: string) => void
   onClear: () => void
   className?: string
@@ -19,7 +22,7 @@ const smallButton =
   'rounded-ds-small border border-solid border-border-neutral-weak bg-background-neutral-default px-ds-12 py-ds-8 text-label3-medium whitespace-nowrap text-text-neutral-default hover:bg-background-neutral-weak'
 
 /** 파일 확인 단계: 왼쪽 쪽 목록과 가운데 사진 보기 */
-export default function FilePreviewPanel({ pages, onAddFiles, onRemove, onClear, className = '' }: FilePreviewPanelProps) {
+export default function FilePreviewPanel({ pages, onAddFiles, onQrUploadClick, onRemove, onClear, className = '' }: FilePreviewPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [selectedId, setSelectedId] = useState(pages[0]?.id)
   // 전체 삭제는 되돌릴 수 없어 한 번 더 묻는다.
@@ -80,9 +83,7 @@ export default function FilePreviewPanel({ pages, onAddFiles, onRemove, onClear,
               if (files.length) onAddFiles(files)
             }}
           />
-          <button type="button" onClick={() => inputRef.current?.click()} className={smallButton}>
-            파일 추가
-          </button>
+          <FileSourceMenu buttonClassName={smallButton} onPc={() => inputRef.current?.click()} onMobile={onQrUploadClick} />
           <button type="button" onClick={() => setConfirmClear(true)} className={smallButton}>
             전체 삭제
           </button>

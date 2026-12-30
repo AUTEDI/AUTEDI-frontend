@@ -123,7 +123,7 @@
   --radius-ds-full: var(--radius-full);
   --shadow-ds-card: var(--shadow-card);
 
-  --text-h1: var(--font-size-32);
+  --text-h1: var(--font-size-28);
   --text-h1--line-height: var(--line-height-42);
   --text-h1--font-weight: var(--font-weight-semibold);
   --text-h1--letter-spacing: var(--letter-spacing-tighter);
