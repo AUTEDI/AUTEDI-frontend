@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import type { Review } from '../../apis/review'
 import correctionIcon from '../../assets/design-system/icon-correction.svg'
 import suggestionIcon from '../../assets/design-system/icon-suggestion.svg'
@@ -8,12 +8,13 @@ import ManualCommentCard from '../../pages/corrections/components/ManualCommentC
 export type SavedFeedbackTab = 'ai' | 'manual'
 export type SavedFeedbackSelection = { type: SavedFeedbackTab; id: number } | null
 
-export default function SavedFeedbackPanel({ review, tab, onTabChange, selection, onSelect }: {
+export default function SavedFeedbackPanel({ review, tab, onTabChange, selection, onSelect, footer }: {
   review: Review
   tab: SavedFeedbackTab
   onTabChange: (tab: SavedFeedbackTab) => void
   selection: SavedFeedbackSelection
   onSelect: (type: SavedFeedbackTab, id: number) => void
+  footer?: ReactNode
 }) {
   const id = useId()
   return <aside aria-label="저장된 첨삭 목록" className="flex h-[652px] min-w-0 flex-col px-ds-24 max-sm:px-0">
@@ -38,5 +39,6 @@ export default function SavedFeedbackPanel({ review, tab, onTabChange, selection
             : <p className="text-body2-regular text-text-neutral-subtle">저장된 수기 첨삭이 없어요.</p>}
       </div>
     </div>
+    {footer}
   </aside>
 }

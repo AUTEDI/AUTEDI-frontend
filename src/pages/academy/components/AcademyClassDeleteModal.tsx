@@ -11,8 +11,8 @@ export default function AcademyClassDeleteModal({ name, onClose, onConfirm }: { 
         <p className="text-body1-regular text-text-neutral-muted">변경 내용을 저장하면 삭제돼요.<br />학생이 배정된 반은 삭제할 수 없어요.</p>
       </div>
       <div className="flex gap-ds-12 pt-ds-24 pb-ds-48">
-        <ActionButton size="md" variant="secondary" className="min-w-0 flex-1" autoFocus onClick={onClose}>취소</ActionButton>
-        <ActionButton size="md" className="min-w-0 flex-1" onClick={onConfirm}>삭제</ActionButton>
+        <ActionButton size="md" variant="secondary" className="min-w-0 flex-1 font-medium!" autoFocus onClick={onClose}>취소</ActionButton>
+        <ActionButton size="md" className="min-w-0 flex-1 font-medium!" onClick={onConfirm}>삭제</ActionButton>
       </div>
     </div>
   </Modal>

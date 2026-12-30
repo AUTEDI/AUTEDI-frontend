@@ -21,7 +21,7 @@ export default function SearchBar({
   onValueChange,
   onSearch,
   label = '검색',
-  placeholder = '검색어를 입력해주세요.',
+  placeholder = '검색어를 입력해주세요',
   className = '',
   maxLength,
   error,

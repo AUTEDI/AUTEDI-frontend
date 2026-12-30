@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { createStudentMemo, deleteStudentMemo } from '../../../apis/studentReports'
 import editIcon from '../../../assets/students/edit.svg'
 import addIcon from '../../../assets/students/add.svg'
+import NoticeModal from '../../../components/common/NoticeModal'
 import ActionButton from '../../../components/common/ActionButton'
 import Modal from '../../../components/common/Modal'
 import StudentFormModal from '../components/StudentFormModal'
@@ -87,16 +88,15 @@ export default function StudentInfoPage() {
   const canDeleteSelectedMemo = Boolean(user && deletingMemo && memos?.items.some(memo => memo.id === deletingMemo.id && memo.canDelete))
   const fields = [{ label: '학년', value: formatStudentGrade(student.grade) }, { label: '수강반', value: student.className || '반 미배정' }, { label: '학생 연락처', value: student.studentPhone || '미등록' }, { label: '보호자 연락처', value: student.guardianPhone || '미등록' }]
   return <>
-    {notice && <p role="status" className="text-label2-medium text-text-brand-strong">{notice}</p>}
     <div className="grid min-h-[507px] grid-cols-[400px_minmax(0,1fr)] gap-ds-40 max-lg:grid-cols-1">
       <section aria-label="학생 기본 정보" className="flex flex-col gap-ds-36 rounded-ds-large border border-border-neutral-weak px-ds-24 py-ds-20">
-        <div className="flex items-center justify-between gap-ds-16"><h2 className="text-h3 text-text-neutral-default">기본 정보</h2><button type="button" onClick={() => { setNotice(''); setEditing(true) }} className="flex cursor-pointer items-center gap-ds-4 rounded-[4px] text-label2-medium text-ds-gray-400 hover:text-ds-gray-500 focus-visible:text-ds-gray-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-border-brand-focus"><span aria-hidden="true" className="size-ds-16 shrink-0 bg-current mask-no-repeat" style={{ maskImage: `url("${editIcon}")`, maskPosition: '1.875px 2.875px' }} />편집</button></div>
+        <div className="flex items-center justify-between gap-ds-16"><h2 className="text-h3 text-text-neutral-default">기본 정보</h2><button type="button" onClick={() => setEditing(true)} className="flex cursor-pointer items-center gap-ds-4 rounded-[4px] text-label2-medium text-ds-gray-400 hover:text-ds-gray-500 focus-visible:text-ds-gray-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-border-brand-focus"><span aria-hidden="true" className="size-ds-16 shrink-0 bg-current mask-no-repeat" style={{ maskImage: `url("${editIcon}")`, maskPosition: '1.875px 2.875px' }} />편집</button></div>
         <dl className="flex flex-col gap-ds-36">{fields.map(field => <div key={field.label} className="flex flex-col gap-ds-8"><dt className="text-label1-medium text-text-neutral-muted">{field.label}</dt><dd className="break-words text-label1-semibold text-text-neutral-default">{field.value}</dd></div>)}</dl>
       </section>
       <section aria-label="지도 메모" aria-busy={isLoading || isRefreshing} className="flex min-w-0 flex-col gap-ds-24 rounded-ds-large border border-border-neutral-weak px-ds-24 py-ds-20">
-        <div className="flex items-center justify-between gap-ds-16"><h2 className="text-h3 text-text-neutral-default">지도 메모</h2><button type="button" onClick={() => { setNotice(''); setAddingMemo(true) }} className="flex cursor-pointer items-center gap-ds-4 rounded-[4px] text-label2-medium text-ds-gray-400 hover:text-ds-gray-500 focus-visible:text-ds-gray-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-border-brand-focus"><span aria-hidden="true" className="size-ds-16 shrink-0 bg-current mask-center mask-no-repeat" style={{ maskImage: `url("${addIcon}")` }} />추가</button></div>
+        <div className="flex items-center justify-between gap-ds-16"><h2 className="text-h3 text-text-neutral-default">지도 메모</h2><button type="button" onClick={() => setAddingMemo(true)} className="flex cursor-pointer items-center gap-ds-4 rounded-[4px] text-label2-medium text-ds-gray-400 hover:text-ds-gray-500 focus-visible:text-ds-gray-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-border-brand-focus"><span aria-hidden="true" className="size-ds-16 shrink-0 bg-current mask-center mask-no-repeat" style={{ maskImage: `url("${addIcon}")` }} />추가</button></div>
         {error && <div className="flex items-center gap-ds-12"><p role="alert" className="text-body2-regular text-text-accent-red">{error}</p><ActionButton variant="secondary" onClick={reload}>다시 불러오기</ActionButton></div>}
-        {isLoading ? <p role="status" className="text-body2-regular text-text-neutral-subtle">메모를 불러오는 중이에요.</p> : memos?.items.length ? <ul className="flex max-h-[600px] flex-col gap-ds-12 overflow-y-auto">{memos.items.map(memo => <StudentMemoItem key={memo.id} memo={memo} canDelete={Boolean(user && memo.canDelete)} disabled={isRefreshing || Boolean(error)} onDelete={selected => { setNotice(''); setDeletingMemo(selected) }} />)}</ul> : !error && <p className="py-ds-32 text-center text-body2-regular text-text-neutral-subtle">등록된 지도 메모가 없어요.</p>}
+        {isLoading ? <p role="status" className="text-body2-regular text-text-neutral-subtle">메모를 불러오는 중이에요.</p> : memos?.items.length ? <ul className="flex max-h-[600px] flex-col gap-ds-12 overflow-y-auto">{memos.items.map(memo => <StudentMemoItem key={memo.id} memo={memo} canDelete={Boolean(user && memo.canDelete)} disabled={isRefreshing || Boolean(error)} onDelete={selected => setDeletingMemo(selected)} />)}</ul> : !error && <p className="py-ds-32 text-center text-body2-regular text-text-neutral-subtle">등록된 지도 메모가 없어요.</p>}
         {memos && memos.totalPages > 1 && <div className="mt-auto flex items-center justify-end gap-ds-12"><ActionButton variant="secondary" disabled={page === 0 || isRefreshing || Boolean(error)} onClick={() => setPage(value => value - 1)}>이전</ActionButton><span className="text-label2-medium text-text-neutral-subtle">{memos.page + 1}/{memos.totalPages}</span><ActionButton variant="secondary" disabled={!memos.hasNext || isRefreshing || Boolean(error)} onClick={() => setPage(value => value + 1)}>다음</ActionButton></div>}
       </section>
     </div>
@@ -120,5 +120,6 @@ export default function StudentInfoPage() {
       }}>
       <p>삭제한 메모는 복원할 수 없어요.</p>
     </DeleteConfirmationModal>}
+    {notice && <NoticeModal title={notice} onClose={() => setNotice('')} />}
   </>
 }

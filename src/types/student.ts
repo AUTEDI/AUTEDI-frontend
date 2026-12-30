@@ -15,8 +15,8 @@ export type StudentCreateRequest = {
   name: string
   gradeId: number
   classId?: number
-  studentPhone: string
-  guardianPhone: string
+  studentPhone?: string
+  guardianPhone?: string
   confirmDuplicate: boolean
 }
 
@@ -64,4 +64,24 @@ export type GrowthReport = {
   dataStatus: GrowthDataStatus; minimumPointCount: number; comparablePointCount: number
   from: string; to: string; points: GrowthPoint[]
   series: { area: GrowthArea; dataStatus: GrowthDataStatus; comparablePointCount: number }[]
+}
+
+export type MonthlyGrowthParams = { months: 2 | 3 | 6 } | { baseMonth: string; compareMonth: string }
+
+export type GrowthMonth = {
+  month: string
+  isPartialMonth: boolean
+  completedWorksheetCount: number
+  areas: { area: GrowthArea; errorsPer100Sentences: number | null }[]
+}
+
+export type MonthlyGrowthReport = {
+  months: GrowthMonth[]
+  comparison: {
+    area: GrowthArea
+    baseRate: number | null
+    compareRate: number | null
+    changePercent: number | null
+    status: 'AVAILABLE' | 'NO_DATA' | 'ZERO_BASE'
+  }[]
 }

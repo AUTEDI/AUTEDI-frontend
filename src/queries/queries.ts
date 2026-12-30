@@ -3,13 +3,13 @@ import { getAcademySettings } from '../apis/academy'
 import { validateInvitation } from '../apis/invitations'
 import { getSavedReview } from '../apis/review'
 import { getStudentInsights } from '../apis/studentInsights'
-import { getStudentGrowthReport, getStudentMemos, getStudentWorksheets } from '../apis/studentReports'
+import { getStudentGrowthReport, getStudentMonthlyGrowthReport, getStudentMemos, getStudentWorksheets } from '../apis/studentReports'
 import { getStudent, getStudents } from '../apis/students'
 import { getTeacher, getTeachers, getTeacherWorksheets } from '../apis/teachers'
 import { getMyProfile } from '../apis/users'
 import { getAllRecentWorksheets, getRecentWorksheets } from '../apis/worksheets'
 import { useAuthStore } from '../stores/useAuthStore'
-import type { GrowthPeriod, StudentSearchParams, StudentWorksheetSearch } from '../types/student'
+import type { GrowthPeriod, MonthlyGrowthParams, StudentSearchParams, StudentWorksheetSearch } from '../types/student'
 import type { TeacherSearch } from '../types/teacher'
 
 export type TeacherWorksheetSearch = { keyword?: string; month?: string; page: number; size: number }
@@ -36,6 +36,7 @@ export const queryKeys = {
   student: (studentId: string) => ['students', 'detail', studentId] as const,
   studentProfile: (studentId: string) => ['students', 'detail', studentId, 'profile'] as const,
   studentGrowth: (studentId: string, period: GrowthPeriod) => ['students', 'detail', studentId, 'growth', period] as const,
+  studentMonthlyGrowth: (studentId: string, params: MonthlyGrowthParams) => ['students', 'detail', studentId, 'growth', 'monthly', params] as const,
   studentInsights: (studentId: string) => ['students', 'detail', studentId, 'insights'] as const,
   studentWorksheets: (studentId: string, params: StudentWorksheetSearch) => ['students', 'detail', studentId, 'worksheets', params] as const,
   studentMemos: (studentId: string, page: number) => ['students', 'detail', studentId, 'memos', page] as const,
@@ -124,6 +125,11 @@ export const studentGrowthQuery = (studentId: string, period: GrowthPeriod) => q
   queryKey: queryKeys.studentGrowth(studentId, period),
   queryFn: ({ signal }) => getStudentGrowthReport(studentId, period, undefined, signal),
   placeholderData: keepPreviousData,
+})
+
+export const studentMonthlyGrowthQuery = (studentId: string, params: MonthlyGrowthParams) => queryOptions({
+  queryKey: queryKeys.studentMonthlyGrowth(studentId, params),
+  queryFn: ({ signal }) => getStudentMonthlyGrowthReport(studentId, params, signal),
 })
 
 export const studentInsightsQuery = (studentId: string) => queryOptions({

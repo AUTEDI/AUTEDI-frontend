@@ -4,6 +4,8 @@ import upArrow from '../../assets/design-system/efa4e.svg'
 import checkIcon from '../../assets/design-system/63428.svg'
 import filterChevron from '../../assets/design-system/filter-chevron.svg'
 import filterCheck from '../../assets/design-system/filter-check.svg'
+import monthChevron from '../../assets/design-system/icon-chevron-down.svg'
+import brandMonthChevron from '../../assets/design-system/icon-chevron-down-brand.svg'
 
 export type SelectOption = {
   value: string
@@ -32,8 +34,8 @@ export type SelectProps = Omit<
   error?: string
   /** 디자인 시스템의 Dropdown(작은 크기, 아이콘 옵션) 모양으로 그린다. */
   compact?: boolean
-  /** 목록 상단 필터: 내용에 맞춘 42px 버튼과 가운데 정렬한 160px 메뉴. */
-  variant?: 'default' | 'filter'
+  /** 목록 필터와 성장 리포트 월 선택에 쓰는 버튼 모양. */
+  variant?: 'default' | 'filter' | 'comparison-month' | 'comparison-month-accent'
 }
 
 export default function Select({
@@ -81,6 +83,9 @@ export default function Select({
   const activeIndex = availableOptions.findIndex(option => option === activeOption)
   const isOpen = open && !disabled
   const isFilter = variant === 'filter'
+  const isAccentMonth = variant === 'comparison-month-accent'
+  const isMonth = variant === 'comparison-month' || isAccentMonth
+  const chevron = isMonth ? (isAccentMonth ? brandMonthChevron : monthChevron) : filterChevron
   const showingPlaceholder = !selectedOption || (isFilter && currentValue === '')
   const displayLabel = showingPlaceholder ? placeholder : selectedOption.label
   const statusMessage = isLoading ? loadingMessage : error || (options.length === 0 ? emptyMessage : undefined)
@@ -163,7 +168,7 @@ export default function Select({
   }
 
   return (
-    <div ref={rootRef} className={`relative flex max-w-full flex-col gap-ds-4 ${isFilter ? 'w-fit shrink-0' : 'w-[240px]'} ${className}`}>
+    <div ref={rootRef} className={`relative flex max-w-full flex-col gap-ds-4 ${isMonth ? 'w-[140px]' : isFilter ? 'w-fit shrink-0' : 'w-[240px]'} ${className}`}>
       <label htmlFor={triggerId} className={showLabel ? 'text-label2-medium' : 'sr-only'}>{label}</label>
       {name && <input type="hidden" name={name} form={form} value={selectedOption?.value ?? ''} disabled={disabled} />}
       <button
@@ -182,14 +187,18 @@ export default function Select({
         aria-invalid={error ? true : ariaInvalid}
         aria-describedby={[describedBy, statusMessage ? messageId : undefined].filter(Boolean).join(' ') || undefined}
         className={[
-          isFilter
+          isMonth
+            ? 'flex h-[34px] w-full items-center justify-between gap-ds-4 rounded-ds-small border px-ds-12 text-left font-sans text-label3-semibold'
+            : isFilter
             ? 'flex h-[42px] w-full items-center justify-between gap-ds-8 rounded-ds-small border border-solid px-ds-16 py-ds-10 text-left font-sans text-label2-semibold'
             : compact
             ? 'flex w-full items-center justify-between gap-ds-4 rounded-ds-small border border-solid p-ds-8 text-left font-sans text-label2-semibold'
             : 'flex h-ds-40 w-full items-center justify-between gap-ds-10 rounded-ds-medium border border-solid px-ds-12 py-ds-10 text-left font-sans text-label2-semibold',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand-focus',
           disabled ? 'cursor-not-allowed border-border-neutral-disabled bg-background-neutral-disabled text-text-neutral-subtle'
-            : `cursor-pointer bg-background-neutral-default hover:bg-background-neutral-weak ${error ? 'border-border-accent-error' : 'border-border-neutral-default'} ${!showingPlaceholder && !isLoading ? (selectedOption.tone ?? 'text-text-neutral-default') : 'text-text-neutral-subtle'}`,
+            : isMonth
+              ? `cursor-pointer ${isAccentMonth ? 'border-ds-blue-300 bg-background-brand-weak text-text-brand-strong hover:bg-ds-blue-100' : 'border-border-neutral-default bg-background-neutral-weak text-text-neutral-muted hover:bg-background-neutral-subtle'}`
+              : `cursor-pointer bg-background-neutral-default hover:bg-background-neutral-weak ${error ? 'border-border-accent-error' : 'border-border-neutral-default'} ${!showingPlaceholder && !isLoading ? (selectedOption.tone ?? 'text-text-neutral-default') : 'text-text-neutral-subtle'}`,
         ].join(' ')}
         onClick={() => {
           triggerRef.current?.focus()
@@ -206,13 +215,13 @@ export default function Select({
           {!isLoading && selectedOption?.icon}
           <span className="truncate">{isLoading ? loadingMessage : displayLabel}</span>
         </span>
-        <span aria-hidden="true" className={`relative flex shrink-0 items-center justify-center ${isFilter ? 'size-ds-16' : 'h-[5px] w-[10px]'}`}>
-          <img src={isFilter ? filterChevron : isOpen ? upArrow : downArrow} alt="" className={isFilter ? `max-w-none ${isOpen ? '-scale-y-100' : ''}` : isOpen ? 'max-w-none -rotate-90' : 'max-w-none rotate-90 -scale-y-100'} />
+        <span aria-hidden="true" className={`relative flex shrink-0 items-center justify-center ${isFilter || isMonth ? 'size-ds-16' : 'h-[5px] w-[10px]'}`}>
+          <img src={isFilter || isMonth ? chevron : isOpen ? upArrow : downArrow} alt="" className={isFilter || isMonth ? `max-w-none ${isOpen ? '-scale-y-100' : ''}` : isOpen ? 'max-w-none -rotate-90' : 'max-w-none rotate-90 -scale-y-100'} />
         </span>
       </button>
       {isOpen && (
-        <div className={`absolute top-full z-10 mt-ds-8 overflow-hidden border border-solid border-border-neutral-weak bg-background-neutral-default ${isFilter ? 'left-1/2 w-[160px] -translate-x-1/2 rounded-ds-medium' : `inset-x-0 ${compact ? 'rounded-ds-small' : 'rounded-ds-medium'}`}`}>
-          <ul id={listId} role="listbox" aria-label={label} aria-busy={isLoading || undefined} className="max-h-[218px] overflow-y-auto">
+        <div className={`absolute top-full z-10 overflow-hidden border border-solid border-border-neutral-weak bg-background-neutral-default ${isMonth ? 'inset-x-0 mt-ds-4 rounded-ds-medium' : isFilter ? 'left-1/2 mt-ds-8 w-[160px] -translate-x-1/2 rounded-ds-medium' : `inset-x-0 mt-ds-8 ${compact ? 'rounded-ds-small' : 'rounded-ds-medium'}`}`}>
+          <ul id={listId} role="listbox" aria-label={label} aria-busy={isLoading || undefined} className={`overflow-y-auto ${isMonth ? 'max-h-[108px]' : 'max-h-[218px]'}`}>
             {!statusMessage && options.map((option, index) => {
               const selected = option.value === currentValue
               const active = option === activeOption
@@ -228,7 +237,7 @@ export default function Select({
                       ? 'flex items-center justify-between gap-ds-4 p-ds-8 font-sans text-label2-semibold'
                       : 'flex min-h-ds-36 items-center justify-between gap-ds-10 px-ds-12 py-ds-10 font-sans text-label3-medium',
                     option.disabled ? 'cursor-not-allowed text-text-neutral-subtle'
-                      : compact || isFilter
+                      : compact || isFilter || isMonth
                         // Dropdown: 고른·가리킨 항목은 회색 배경, 누르는 동안은 더 진한 회색. 글자색은 옵션마다 다를 수 있다.
                         ? `${selected || active ? 'bg-background-neutral-weak' : 'bg-background-neutral-default'} cursor-pointer active:bg-background-neutral-subtle ${option.tone ?? (isFilter && !selected ? 'text-text-neutral-muted' : 'text-text-neutral-default')}`
                         : `${selected || active ? 'bg-background-brand-weak' : 'bg-background-neutral-default'} cursor-pointer ${selected ? 'text-text-neutral-default' : 'text-text-neutral-muted'}`,
@@ -241,7 +250,7 @@ export default function Select({
                     {option.icon}
                     <span className="truncate">{option.label}</span>
                   </span>
-                  {selected && (isFilter ? (
+                  {selected && (isFilter || isMonth ? (
                     <span className="flex size-ds-16 shrink-0 items-center justify-center"><img src={filterCheck} alt="" className="max-w-none" /></span>
                   ) : <img src={checkIcon} width="10" height="8" alt="" className="shrink-0" />)}
                 </li>

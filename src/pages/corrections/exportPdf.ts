@@ -18,9 +18,10 @@ export function preloadPdfLibraries() {
 }
 
 /** root 안의 학습지 사진(첨삭 표시 포함)이 모두 다 그려질 때까지 기다린다. */
-async function waitForPhotos(root: HTMLElement, count: number) {
+async function waitForPhotos(root: HTMLElement, count: number, signal?: AbortSignal) {
   const started = Date.now()
   for (;;) {
+    signal?.throwIfAborted()
     const photos = [...root.querySelectorAll<HTMLElement>(READY_SELECTOR)]
     if (photos.length === count && photos.every((photo) => photo.dataset.ready === 'true')) return photos
     if (Date.now() - started > READY_TIMEOUT_MS) throw new Error('학습지 사진을 불러오지 못해 PDF를 만들 수 없어요.')
@@ -62,18 +63,20 @@ async function capturePage(toCanvas: ToCanvas, photo: HTMLElement) {
 }
 
 /** root 안에 페이지별로 그려 둔 학습지(첨삭 표시 포함)를 이미지로 떠서 A4 PDF 파일로 만든다. */
-export async function buildPdf(root: HTMLElement, pageCount: number): Promise<Blob> {
+export async function buildPdf(root: HTMLElement, pageCount: number, signal?: AbortSignal): Promise<Blob> {
   const [{ toCanvas }, { jsPDF }] = await loadLibraries().catch((cause: unknown) => {
     throw new PdfLibraryLoadError('PDF 저장에 필요한 파일을 불러오지 못했어요.', { cause })
   })
-  const photos = await waitForPhotos(root, pageCount)
+  const photos = await waitForPhotos(root, pageCount, signal)
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
   const pageWidth = pdf.internal.pageSize.getWidth()
   const pageHeight = pdf.internal.pageSize.getHeight()
   const margin = 10
 
   for (const [index, photo] of photos.entries()) {
+    signal?.throwIfAborted()
     const canvas = await capturePage(toCanvas, photo)
+    signal?.throwIfAborted()
     // 비율을 지키며 여백 안에 가장 크게 넣는다.
     const scale = Math.min((pageWidth - margin * 2) / canvas.width, (pageHeight - margin * 2) / canvas.height)
     const width = canvas.width * scale

@@ -2,6 +2,7 @@ import { useRef, useState, type SubmitEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { login } from '../../../apis/auth'
 import ActionButton from '../../../components/common/ActionButton'
+import NoticeModal from '../../../components/common/NoticeModal'
 import TextField from '../../../components/common/TextField'
 import checkedIcon from '../../../assets/login/checkbox-checked.svg'
 import uncheckedIcon from '../../../assets/login/checkbox-unchecked.svg'
@@ -26,6 +27,13 @@ export default function LoginForm() {
   const [errors, setErrors] = useState<FieldErrors>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
+  const signupCompleted = location.state?.signupCompleted === true
+  const passwordChanged = location.state?.passwordChanged === true
+  const accountSaveError = typeof location.state?.accountSaveError === 'string' ? location.state.accountSaveError : ''
+
+  function dismissSuccess() {
+    navigate('.', { replace: true, state: accountSaveError ? { accountSaveError } : null })
+  }
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -63,9 +71,7 @@ export default function LoginForm() {
       <header className="flex flex-col gap-ds-8">
         <h1 id="login-heading" className="text-h1 text-text-neutral-default">로그인</h1>
         <p className="text-body1-regular text-text-neutral-muted">AUTEDI에 오신 것을 환영합니다</p>
-        {location.state?.signupCompleted === true && <p role="status" className="text-body2-regular text-text-brand-strong">회원가입이 완료되었어요. 가입한 이메일로 로그인해주세요.</p>}
-        {location.state?.passwordChanged === true && <p role="status" className="text-body2-regular text-text-brand-strong">비밀번호가 변경되었어요. 새 비밀번호로 다시 로그인해주세요.</p>}
-        {location.state?.passwordChanged === true && typeof location.state?.accountSaveError === 'string' && <p role="alert" className="text-body2-regular text-text-accent-red">{location.state.accountSaveError}</p>}
+        {accountSaveError && <p role="alert" className="text-body2-regular text-text-accent-red">{accountSaveError}</p>}
       </header>
 
       <form noValidate aria-labelledby="login-heading" aria-busy={isSubmitting} onSubmit={handleSubmit} className="flex flex-col gap-ds-48">
@@ -158,6 +164,8 @@ export default function LoginForm() {
         로그인에 문제가 있으신가요?{' '}
         <a href={`mailto:${LOGIN_SUPPORT.email}`} className="underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-brand-focus">운영팀에 문의해주세요.</a>
       </p>
+      {passwordChanged ? <NoticeModal title="비밀번호가 변경되었어요." description="새 비밀번호로 다시 로그인해주세요." onClose={dismissSuccess} />
+        : signupCompleted && <NoticeModal title="회원가입이 완료되었어요." description="가입한 이메일로 로그인해주세요." onClose={dismissSuccess} />}
     </div>
   )
 }

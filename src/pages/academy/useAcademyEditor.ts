@@ -41,7 +41,7 @@ export default function useAcademyEditor(initial: AcademySettings) {
       return
     }
     const owner = useAuthStore.getState().user
-    if (!owner || owner.academyId !== initial.academyId) return
+    if (owner?.role !== 'DIRECTOR' || owner.academyId !== initial.academyId) return
     const controller = new AbortController()
     controllerRef.current = controller
     const active = () => !controller.signal.aborted && useAuthStore.getState().user === owner

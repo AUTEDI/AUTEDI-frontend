@@ -1,5 +1,5 @@
 import { ApiError, authHeader, request } from './client'
-import type { GrowthArea, GrowthAreaPoint, GrowthDataStatus, GrowthPeriod, GrowthReport, StudentMemo, StudentPage, StudentWorksheet, StudentWorksheetSearch } from '../types/student'
+import type { GrowthArea, GrowthAreaPoint, GrowthDataStatus, GrowthPeriod, GrowthReport, MonthlyGrowthParams, MonthlyGrowthReport, StudentMemo, StudentPage, StudentWorksheet, StudentWorksheetSearch } from '../types/student'
 
 const invalid = () => new ApiError('학생 상세 정보의 응답 형식을 확인할 수 없어요. 다시 불러와 주세요.')
 function record(value: unknown): Record<string, unknown> {
@@ -92,6 +92,43 @@ export async function getStudentGrowthReport(studentId: string, period: GrowthPe
     series: array(data.series, item => {
       const series = record(item)
       return { area: enumeration(series.area, areas), dataStatus: enumeration(series.dataStatus, statuses), comparablePointCount: count(series.comparablePointCount) }
+    }),
+  }
+}
+
+function monthlyNumber(value: unknown, allowNegative = false): number | null {
+  if (value === null) return null
+  if (typeof value !== 'number' || !Number.isFinite(value) || (!allowNegative && value < 0)) throw invalid()
+  return value
+}
+
+export async function getStudentMonthlyGrowthReport(studentId: string, params: MonthlyGrowthParams, signal?: AbortSignal): Promise<MonthlyGrowthReport> {
+  const data = record(await request({ method: 'get', url: `/api/v1/students/${studentId}/growth-report`, params, headers: authHeader(), signal }, '월별 성장 리포트를 불러오지 못했어요.'))
+  const months = array(data.months, value => {
+    const month = record(value)
+    if (typeof month.month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month.month) || typeof month.isPartialMonth !== 'boolean') throw invalid()
+    return {
+      month: month.month,
+      isPartialMonth: month.isPartialMonth,
+      completedWorksheetCount: count(month.completedWorksheetCount),
+      areas: array(month.areas, value => {
+        const area = record(value)
+        return { area: enumeration(area.area, areas), errorsPer100Sentences: monthlyNumber(area.errorsPer100Sentences) }
+      }),
+    }
+  })
+  if ('months' in params ? months.length !== params.months : months.length !== 2 || months[0].month !== params.baseMonth || months[1].month !== params.compareMonth) throw invalid()
+  return {
+    months,
+    comparison: array(data.comparison, value => {
+      const item = record(value)
+      return {
+        area: enumeration(item.area, areas),
+        baseRate: monthlyNumber(item.baseRate),
+        compareRate: monthlyNumber(item.compareRate),
+        changePercent: monthlyNumber(item.changePercent, true),
+        status: enumeration(item.status, ['AVAILABLE', 'NO_DATA', 'ZERO_BASE'] as const),
+      }
     }),
   }
 }
