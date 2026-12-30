@@ -68,7 +68,7 @@ export default function StudentInsights({ studentId }: { studentId: string }) {
         })}</ul> : data && !isGenerating && <p className="text-body2-regular text-ds-gray-500">{emptyMessage(data)}</p>}
       </div>
     </section>
-    <section aria-label="다음 수업 추천 포인트" aria-busy={busy} className="flex min-h-0 min-w-0 flex-[191_0_191px] flex-col gap-ds-24 rounded-ds-large border border-border-neutral-weak px-ds-24 py-ds-20">
+    <section aria-label="다음 수업 추천 포인트" aria-busy={busy} className="flex min-h-[191px] min-w-0 flex-1 flex-col gap-ds-24 rounded-ds-large border border-border-neutral-weak px-ds-24 py-ds-20">
       <div className="flex flex-wrap items-center justify-between gap-ds-16">
         <h2 className="text-h3 text-text-neutral-default">다음 수업 추천 포인트</h2>
         <button type="button" disabled={busy || !coachingPoints.length} onClick={() => void copyCoachingPoints()} className="flex shrink-0 cursor-pointer items-center gap-ds-4 rounded-[4px] text-label2-medium text-ds-gray-400 enabled:hover:text-ds-gray-500 focus-visible:text-ds-gray-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-border-brand-focus disabled:cursor-not-allowed disabled:opacity-50">

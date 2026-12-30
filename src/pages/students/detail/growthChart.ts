@@ -8,7 +8,13 @@ export const growthAreas = [
   { area: 'GRAMMAR_MECHANICS', label: '문장 부호', color: 'var(--color-blue-500)' },
 ] as const satisfies readonly { area: GrowthArea; label: string; color: string }[]
 
-export const monthlyErrorUnit = '100문장당 오류 수'
+export const monthlyErrorUnit = '100문장당 평균 오류 수'
+
+export function formatGrowthRate(value: unknown) {
+  return typeof value === 'number' ? value.toFixed(1) : ''
+}
+
+export const growthAxisDomain: [number, (max: number) => number] = [0, max => Math.max(6, Math.ceil(max))]
 
 export function shiftGrowthMonth(month: string, offset: number): string {
   const [year, value] = month.split('-').map(Number)
@@ -21,21 +27,18 @@ export function monthLabel(month: string): string {
 }
 
 export function growthTrend(first: GrowthMonth, last: GrowthMonth) {
-  const comparable = growthAreas.flatMap(({ area, label }) => {
+  const areas = growthAreas.map(({ area }) => {
     const start = first.areas.find(item => item.area === area)?.errorsPer100Sentences
     const end = last.areas.find(item => item.area === area)?.errorsPer100Sentences
-    return start == null || end == null ? [] : [{ label, start, end, difference: end - start }]
+    return { start, end }
   })
+  const comparable = areas.flatMap(({ start, end }) => start == null || end == null ? [] : [{ start, end }])
   const start = comparable.reduce((sum, item) => sum + item.start, 0)
   const end = comparable.reduce((sum, item) => sum + item.end, 0)
-  const changes = [...comparable].sort((a, b) => a.difference - b.difference)
-  const biggestDrop = changes[0]
-  const biggestRise = changes.at(-1)
   return {
     comparable: comparable.length > 0,
+    allAreas: !areas.some(item => (item.start == null) !== (item.end == null)),
     change: start === 0 ? null : Math.round(Math.abs(end - start) / start * 100) * Math.sign(end - start),
     direction: Math.sign(end - start),
-    biggestDrop: biggestDrop?.difference < 0 ? biggestDrop.label : undefined,
-    biggestRise: biggestRise && biggestRise.difference > 0 ? biggestRise.label : undefined,
   }
 }
